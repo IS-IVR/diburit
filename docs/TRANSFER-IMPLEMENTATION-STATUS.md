@@ -11,16 +11,20 @@
 - הודעות ACK, הודעת Complete ומעקב ניסיונות שידור חוזר.
 - מקודד ומפענח batch ל־Binary FSK (40 baud) ול־4-FSK (50 baud) על PCM מונו Signed 16-bit.
 - שמירת קובץ מאומת באמצעות קובץ זמני, Flush והעברה ליעד ללא overwrite כברירת מחדל.
+- שכבת WASAPI להזרמת PCM להתקן Render שנבחר ולכידת Loopback מהתקן Render מקומי שנבחר.
+- בדיקת מזהה ברירת המחדל של מיקרופון התקשורת, בלי שינוי ברירות המחדל של Windows.
+- תורי PCM מוגבלים ומדדי dropped capture bytes ו־playback underruns.
 
-## עדיין לא ממומש
+## עדיין לא ממומש או לא הוכח
 
-- Capture ו־Render PCM חיים מתוך ערוץ HFP של שיחה.
-- מפענח incremental שמקבל buffers רציפים.
-- תיקון קצב שעון, סטיית תדר, echo, clipping ו־noise של ערוץ שיחה.
-- חלון שידור (sliding window) שמנהל מספר מנות outstanding.
-- חיבור TransferAcknowledgementTracker לשמע חי.
-- Resume לאחר ניתוק, UI להעברת קבצים ובדיקות חומרה.
+- התקן מיקרופון וירטואלי אינו כלול בפרויקט. נדרש דרייבר נפרד בשל וחתום.
+- עדיין לא הוכח ש־Windows Calls/HFP משתמש במיקרופון הווירטואלי כמיקרופון uplink של שיחה.
+- אין מפענח incremental שמקבל buffers רציפים ומתקן קצב שעון/סטיית תדר.
+- אין חיבור של PCM bridge למכונת מצב HFP, ל־UI או למודם incremental.
+- חלון שידור (sliding window) שמנהל מספר מנות outstanding אינו מחובר.
+- TransferAcknowledgementTracker עדיין אינו מחובר לשמע חי.
+- אין Resume לאחר ניתוק ואין בדיקות חומרה.
 
-## בדיקות שבוצעו
+## בדיקות
 
-תוצאות ה־CI מתועדות לפי commit ב־GitHub Actions. בדיקות PCM סינתטי אינן מוכיחות שהמימוש עובד בשיחת טלפון אמיתית. יש להמשיך לתעד בנפרד build, unit tests, loopback tests ובדיקות חומרה.
+תוצאות CI של build ויחידות נרשמות לפי commit ב־GitHub Actions. בדיקות PCM סינתטי אינן מוכיחות שהמימוש עובד בשיחת טלפון אמיתית. יש לתעד בנפרד build, unit tests, loopback tests ובדיקות חומרה.
