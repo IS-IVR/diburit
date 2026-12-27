@@ -34,8 +34,8 @@ public sealed class ReliableFileTransferSessionTests
             async (frame, token) => await receiverToSender.Writer.WriteAsync(frame, token),
             receiverDirectory);
 
-        var senderPump = PumpAsync(receiverToSender.Reader, sender, null, cancellation.Token);
-        var receiverPump = PumpAsync(senderToReceiver.Reader, receiver, receivedFile, cancellation.Token);
+        var senderPump = PumpSenderAcksAsync(receiverToSender.Reader, sender, cancellation.Token);
+        var receiverPump = PumpForCompletionAsync(senderToReceiver.Reader, receiver, receivedFile, cancellation.Token);
         var content = Enumerable.Range(0, 777).Select(index => (byte)(index * 43)).ToArray();
 
         try
@@ -87,7 +87,7 @@ public sealed class ReliableFileTransferSessionTests
             receiverDirectory);
 
         var senderPump = PumpAsync(receiverToSender.Reader, sender, null, cancellation.Token);
-        var receiverPump = PumpAsync(senderToReceiver.Reader, receiver, received.Writer, cancellation.Token);
+        var receiverPump = PumpToChannelAsync(senderToReceiver.Reader, receiver, received.Writer, cancellation.Token);
 
         try
         {
@@ -117,32 +117,41 @@ public sealed class ReliableFileTransferSessionTests
         }
     }
 
-    private static async Task PumpAsync(
+    private static async Task PumpForCompletionAsync(
         ChannelReader<TransferFrame> source,
         ReliableFileTransferSession destination,
-        TaskCompletionSource<ReceivedFileReceipt>? completion,
+        TaskCompletionSource<ReceivedFileReceipt> completion,
         CancellationToken cancellationToken)
     {
         await foreach (var frame in source.ReadAllAsync(cancellationToken))
         {
             var receipt = await destination.ProcessIncomingFrameAsync(frame, cancellationToken);
             if (receipt is not null)
-                completion?.TrySetResult(receipt);
+                completion.TrySetResult(receipt);
         }
     }
 
-    private static async Task PumpAsync(
+    private static async Task PumpToChannelAsync(
         ChannelReader<TransferFrame> source,
         ReliableFileTransferSession destination,
-        ChannelWriter<ReceivedFileReceipt>? received,
+        ChannelWriter<ReceivedFileReceipt> received,
         CancellationToken cancellationToken)
     {
         await foreach (var frame in source.ReadAllAsync(cancellationToken))
         {
             var receipt = await destination.ProcessIncomingFrameAsync(frame, cancellationToken);
-            if (receipt is not null && received is not null)
+            if (receipt is not null)
                 await received.WriteAsync(receipt, cancellationToken);
         }
+    }
+
+    private static async Task PumpSenderAcksAsync(
+        ChannelReader<TransferFrame> source,
+        ReliableFileTransferSession destination,
+        CancellationToken cancellationToken)
+    {
+        await foreach (var frame in source.ReadAllAsync(cancellationToken))
+            await destination.ProcessIncomingFrameAsync(frame, cancellationToken);
     }
 
     private static string CreateTemporaryDirectory()
