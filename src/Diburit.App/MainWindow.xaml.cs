@@ -444,7 +444,12 @@ public partial class MainWindow : Window
             if (line.Length == 0)
                 continue;
 
-            if (line[0] is ' ' or '\t' && lines.Count > 0)
+            var previousIsQuotedPrintable = lines.Count > 0 &&
+                lines[^1].Contains("QUOTED-PRINTABLE", StringComparison.OrdinalIgnoreCase) &&
+                lines[^1].EndsWith("=", StringComparison.Ordinal);
+            if (previousIsQuotedPrintable && line.IndexOf(':') < 0)
+                lines[^1] = lines[^1][..^1] + line;
+            else if ((line[0] is ' ' or '\t') && lines.Count > 0)
                 lines[^1] += line[1..];
             else
                 lines.Add(line);
@@ -464,8 +469,12 @@ public partial class MainWindow : Window
                 continue;
 
             var header = line[..separator];
-            var value = UnescapeVCard(line[(separator + 1)..].Trim());
+            var rawValue = line[(separator + 1)..].Trim();
             var parameters = header.Split(';', StringSplitOptions.RemoveEmptyEntries);
+            var value = UnescapeVCard(parameters.Any(parameter =>
+                parameter.Contains("QUOTED-PRINTABLE", StringComparison.OrdinalIgnoreCase))
+                ? DecodeQuotedPrintable(rawValue)
+                : rawValue);
             var field = parameters[0].Split('.').Last().ToUpperInvariant();
 
             if (field == "BEGIN")
@@ -545,9 +554,31 @@ public partial class MainWindow : Window
         return "שיחה";
     }
 
+    private static string DecodeQuotedPrintable(string value)
+    {
+        using var bytes = new System.IO.MemoryStream();
+        for (var index = 0; index < value.Length; index++)
+        {
+            if (value[index] == '=' && index + 2 < value.Length &&
+                byte.TryParse(value.Substring(index + 1, 2), System.Globalization.NumberStyles.HexNumber,
+                    System.Globalization.CultureInfo.InvariantCulture, out var decoded))
+            {
+                bytes.WriteByte(decoded);
+                index += 2;
+            }
+            else
+            {
+                var encoded = Encoding.UTF8.GetBytes(value[index].ToString());
+                bytes.Write(encoded, 0, encoded.Length);
+            }
+        }
+
+        return Encoding.UTF8.GetString(bytes.ToArray());
+    }
+
     private static string UnescapeVCard(string value) =>
-        value.Replace("\\\\n", " ").Replace("\\\\N", " ")
-             .Replace("\\\\,", ",").Replace("\\\\;", ";").Replace("\\\\\\\\", "\\\\");
+        value.Replace("\\n", " ").Replace("\\N", " ")
+             .Replace("\\,", ",").Replace("\\;", ";").Replace("\\\\", "\\");
 
     private void OnBridgeDiagnostic(string message)
     {
