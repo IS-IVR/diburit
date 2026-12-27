@@ -115,8 +115,14 @@ public sealed class WindowsAudioRouteProbe
                 catch { /* The device may have been removed while the probe was running. */ }
             }
 
-            await recorder.DisposeAsync().ConfigureAwait(false);
-            await player.DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await recorder.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                await player.DisposeAsync().ConfigureAwait(false);
+            }
         }
 
         short[] captured;
