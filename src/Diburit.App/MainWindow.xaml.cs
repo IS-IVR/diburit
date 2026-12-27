@@ -471,10 +471,10 @@ public partial class MainWindow : Window
             var header = line[..separator];
             var rawValue = line[(separator + 1)..].Trim();
             var parameters = header.Split(';', StringSplitOptions.RemoveEmptyEntries);
-            var value = UnescapeVCard(parameters.Any(parameter =>
+            var value = parameters.Any(parameter =>
                 parameter.Contains("QUOTED-PRINTABLE", StringComparison.OrdinalIgnoreCase))
                 ? DecodeQuotedPrintable(rawValue)
-                : rawValue);
+                : rawValue;
             var field = parameters[0].Split('.').Last().ToUpperInvariant();
 
             if (field == "BEGIN")
@@ -489,11 +489,11 @@ public partial class MainWindow : Window
 
             if (field == "FN")
             {
-                name = value;
+                name = UnescapeVCard(value);
             }
             else if (field == "N")
             {
-                var pieces = value.Split(';');
+                var pieces = Regex.Split(value, @"(?<!\\);").Select(UnescapeVCard).ToArray();
                 var reordered = new[] {
                     pieces.Length > 1 ? pieces[1] : "",
                     pieces.Length > 2 ? pieces[2] : "",
@@ -503,7 +503,7 @@ public partial class MainWindow : Window
             }
             else if (field == "TEL")
             {
-                var number = Regex.Replace(value, @"[^\d+*#]", "");
+                var number = Regex.Replace(UnescapeVCard(value), @"[^\d+*#]", "");
                 if (!string.IsNullOrWhiteSpace(number))
                     numbers.Add(number);
             }
