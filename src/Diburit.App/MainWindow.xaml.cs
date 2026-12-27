@@ -476,9 +476,20 @@ public partial class MainWindow : Window
                 var status = Get(data, "status");
                 var number = Get(data, "number");
                 var direction = Get(data, "direction");
+                var audioDevice = Get(data, "audio");
+                var routing = Get(data, "routing");
+                var audioDescription = audioDevice switch
+                {
+                    "LocalDevice" => "השמע מנותב למחשב",
+                    "RemoteDevice" => "השמע מנותב לטלפון",
+                    "" => "",
+                    _ => "התקן שמע: " + audioDevice
+                };
                 CallStatusText.Text = $"מצב שיחה: {status}" +
                     (string.IsNullOrWhiteSpace(number) ? "" : " | מספר: " + number) +
-                    (string.IsNullOrWhiteSpace(direction) ? "" : " | " + direction);
+                    (string.IsNullOrWhiteSpace(direction) ? "" : " | " + direction) +
+                    (string.IsNullOrWhiteSpace(audioDescription) ? "" : " | " + audioDescription) +
+                    (string.IsNullOrWhiteSpace(routing) ? "" : " | מצב Bluetooth: " + routing);
                 RecordingButton.IsEnabled = status == "Talking" || _recorder.IsRecording;
                 AddLog(CallStatusText.Text);
                 break;
