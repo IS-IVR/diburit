@@ -169,6 +169,62 @@ public static class PhoneAudio4FskDemodulator
         return true;
     }
 
+    internal static int ScorePreambleAt(ReadOnlySpan<short> pcm, int start) => ScorePreamble(pcm, start);
+
+    internal static FrameSampleCountStatus TryReadFrameSampleCountAt(
+        ReadOnlySpan<short> pcm,
+        int burstStart,
+        out int requiredSamples)
+    {
+        requiredSamples = 0;
+        if (burstStart < 0)
+            return FrameSampleCountStatus.InvalidHeader;
+
+        const int headerSymbols =
+            FourTonePhoneAudioModemProfile.PreambleSymbolCount +
+            16 + // sync word
+            8 +  // length
+            8;   // length complement
+
+        var headerSamples = headerSymbols * FourTonePhoneAudioModemProfile.SamplesPerSymbol;
+        if (burstStart > pcm.Length - headerSamples)
+            return FrameSampleCountStatus.NeedMoreSamples;
+
+        var cursor = burstStart +
+                     FourTonePhoneAudioModemProfile.PreambleSymbolCount *
+                     FourTonePhoneAudioModemProfile.SamplesPerSymbol;
+
+        if (!TryReadUInt32(pcm, ref cursor, out var syncWord) ||
+            syncWord != FourTonePhoneAudioModemProfile.SyncWord)
+        {
+            return FrameSampleCountStatus.InvalidHeader;
+        }
+
+        if (!TryReadUInt16(pcm, ref cursor, out var length) ||
+            !TryReadUInt16(pcm, ref cursor, out var lengthComplement))
+        {
+            return FrameSampleCountStatus.InvalidHeader;
+        }
+
+        if (lengthComplement != unchecked((ushort)~length) ||
+            length is < TransferFrameCodec.HeaderLength + TransferFrameCodec.CrcLength or
+            > TransferFrameCodec.MaximumFrameLength)
+        {
+            return FrameSampleCountStatus.InvalidHeader;
+        }
+
+        const int fixedSymbols =
+            FourTonePhoneAudioModemProfile.PreambleSymbolCount +
+            16 + // sync word
+            8 +  // length
+            8 +  // length complement
+            8;   // trailer
+
+        requiredSamples = checked(
+            (fixedSymbols + length * 4) * FourTonePhoneAudioModemProfile.SamplesPerSymbol);
+        return FrameSampleCountStatus.Ready;
+    }
+
     private static int ScorePreamble(ReadOnlySpan<short> pcm, int start)
     {
         var matches = 0;
