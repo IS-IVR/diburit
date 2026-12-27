@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DevicesComboBox.ItemsSource = _devices;
+        RecordingButton.IsEnabled = false;
         _bridge.MessageReceived += OnBridgeMessage;
         _bridge.Diagnostic += OnBridgeDiagnostic;
         _recorder.StatusChanged += OnRecorderStatus;
@@ -236,6 +237,7 @@ public partial class MainWindow : Window
                 CallStatusText.Text = $"מצב שיחה: {status}" +
                     (string.IsNullOrWhiteSpace(number) ? "" : " | מספר: " + number) +
                     (string.IsNullOrWhiteSpace(direction) ? "" : " | " + direction);
+                RecordingButton.IsEnabled = status == "Talking" || _recorder.IsRecording;
                 AddLog(CallStatusText.Text);
                 break;
 
