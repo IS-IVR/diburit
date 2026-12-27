@@ -5,13 +5,13 @@ New-Item -ItemType Directory -Force -Path $package | Out-Null
 
 # Generate the required package logo locally. No external asset is downloaded.
 Add-Type -AssemblyName System.Drawing
-$bitmap = New-Object System.Drawing.Bitmap(150, 150)
+$bitmap = [System.Drawing.Bitmap]::new(150, 150)
 $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
 $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
 $graphics.Clear([System.Drawing.Color]::FromArgb(248, 250, 252))
-$body = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(31, 63, 98))
-$screen = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(235, 242, 249))
-$pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(31, 63, 98), 6)
+$body = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(31, 63, 98))
+$screen = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(235, 242, 249))
+$pen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(31, 63, 98), 6)
 $graphics.FillRectangle($body, 42, 24, 66, 102)
 $graphics.FillRectangle($screen, 49, 36, 52, 76)
 $graphics.DrawEllipse($screen, 71, 116, 8, 8)
