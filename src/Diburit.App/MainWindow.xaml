@@ -1,0 +1,108 @@
+<Window x:Class="Diburit.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="דיבורית"
+        Width="820"
+        Height="650"
+        MinWidth="700"
+        MinHeight="560"
+        FlowDirection="RightToLeft"
+        WindowStartupLocation="CenterScreen"
+        Background="#FFF5F6F8">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,18">
+            <TextBlock Text="דיבורית"
+                       FontSize="30"
+                       FontWeight="Bold"
+                       Foreground="#172033" />
+            <TextBlock Text="חיוג והעברת קבצים דרך שיחת טלפון"
+                       FontSize="14"
+                       Foreground="#596579"
+                       Margin="0,4,0,0" />
+        </StackPanel>
+
+        <Border Grid.Row="1"
+                Background="White"
+                BorderBrush="#D9DEE7"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16"
+                Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="חיבור Bluetooth HFP"
+                           FontSize="17"
+                           FontWeight="SemiBold"
+                           Foreground="#172033" />
+                <TextBlock x:Name="HfpStatusText"
+                           Text="בודק מצב..."
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Foreground="#9A4B13"
+                           Margin="0,8,0,0" />
+                <TextBlock x:Name="HfpDetailText"
+                           TextWrapping="Wrap"
+                           Foreground="#596579"
+                           Margin="0,5,0,0" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2"
+                Background="White"
+                BorderBrush="#D9DEE7"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0"
+                           Text="התקני שמע של Windows"
+                           FontSize="17"
+                           FontWeight="SemiBold"
+                           Foreground="#172033" />
+                <TextBlock Grid.Row="1"
+                           Text="הרשימה מציגה התקני שמע רגילים. הופעת התקן ברשימה אינה מעידה שהמחשב פועל כאוזניית HFP."
+                           Foreground="#596579"
+                           TextWrapping="Wrap"
+                           Margin="0,6,0,10" />
+                <ListBox x:Name="AudioDevicesList"
+                         Grid.Row="2"
+                         BorderBrush="#E5E9F0"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                <StackPanel Grid.Row="3"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Left"
+                            Margin="0,12,0,0">
+                    <Button Content="סרוק התקני שמע"
+                            Click="RefreshAudio_Click" />
+                    <Button Content="חייג"
+                            IsEnabled="False"
+                            ToolTip="יופעל לאחר מימוש שכבת HFP Hands-Free." />
+                    <Button Content="העברת קובץ"
+                            IsEnabled="False"
+                            ToolTip="יופעל לאחר מימוש HFP ומודם הנתונים." />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="3"
+                   Text="גרסת פיתוח — פעולות חיוג והעברה מושבתות עד להשלמת שכבת Bluetooth HFP."
+                   Foreground="#7A8495"
+                   FontSize="12"
+                   Margin="2,14,2,0"
+                   TextWrapping="Wrap" />
+    </Grid>
+</Window>
