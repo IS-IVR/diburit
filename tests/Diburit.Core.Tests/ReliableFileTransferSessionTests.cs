@@ -86,7 +86,7 @@ public sealed class ReliableFileTransferSessionTests
             async (frame, token) => await receiverToSender.Writer.WriteAsync(frame, token),
             receiverDirectory);
 
-        var senderPump = PumpAsync(receiverToSender.Reader, sender, null, cancellation.Token);
+        var senderPump = PumpSenderAcksAsync(receiverToSender.Reader, sender, cancellation.Token);
         var receiverPump = PumpToChannelAsync(senderToReceiver.Reader, receiver, received.Writer, cancellation.Token);
 
         try
