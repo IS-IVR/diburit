@@ -243,6 +243,73 @@
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
                 </DockPanel>
             </TabItem>
+            <TabItem Header="התקני שמע">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16">
+                        <TextBlock Text="בדיקת התקני שמע של Windows"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="#172033" />
+                        <TextBlock Text="המסך מציג את ההתקנים הפעילים ואת ברירות המחדל של תקשורת. הוא אינו משנה הגדרות שמע ואינו מתקין מנהל התקן."
+                                   Foreground="#596579"
+                                   TextWrapping="Wrap"
+                                   Margin="0,7,0,12" />
+                        <Button Content="רענן התקני שמע"
+                                Click="RefreshAudioEndpoints_Click"
+                                Width="170"
+                                HorizontalAlignment="Right" />
+
+                        <TextBlock Text="יציאת שמע להזרקת אותות המודם"
+                                   FontWeight="SemiBold"
+                                   Margin="0,18,0,6" />
+                        <ComboBox x:Name="ModemOutputComboBox"
+                                  Height="38"
+                                  DisplayMemberPath="Name"
+                                  ToolTip="בחר יציאת שמע וירטואלית המשויכת למיקרופון וירטואלי, לאחר התקנת פתרון מתאים" />
+
+                        <TextBlock Text="יציאת שמע שבה נשמע הצד המקומי של השיחה"
+                                   FontWeight="SemiBold"
+                                   Margin="0,16,0,6" />
+                        <ComboBox x:Name="CallAudioOutputComboBox"
+                                  Height="38"
+                                  DisplayMemberPath="Name"
+                                  ToolTip="בחר את התקן הפלט שבו Windows משמיע את שמע שיחת הטלפון" />
+
+                        <Border Background="#FFF8FAFC"
+                                BorderBrush="#E5E9F0"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12"
+                                Margin="0,18,0,0">
+                            <StackPanel>
+                                <TextBlock Text="מיקרופון ברירת המחדל לתקשורת"
+                                           FontWeight="SemiBold" />
+                                <TextBlock x:Name="DefaultCommunicationsMicText"
+                                           Text="לא נבדק"
+                                           TextWrapping="Wrap"
+                                           Margin="0,5,0,12" />
+                                <TextBlock Text="רמקול ברירת המחדל לתקשורת"
+                                           FontWeight="SemiBold" />
+                                <TextBlock x:Name="DefaultCommunicationsRenderText"
+                                           Text="לא נבדק"
+                                           TextWrapping="Wrap"
+                                           Margin="0,5,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="AudioEndpointStatusText"
+                                   Text="לחץ על רענן כדי לקרוא את רשימת התקני השמע."
+                                   Foreground="#596579"
+                                   TextWrapping="Wrap"
+                                   Margin="0,12,0,0" />
+
+                        <TextBlock Text="הערה: בחירת התקנים כאן היא לצורכי תצורה ואבחון בלבד. לא נכלל בפרויקט מיקרופון וירטואלי, וההעברה דרך שיחת Bluetooth נשארת חסומה עד לאימות נתיב השמע בפועל."
+                                   Foreground="#8A4B18"
+                                   TextWrapping="Wrap"
+                                   Margin="0,14,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
 
         <TextBlock Grid.Row="3"

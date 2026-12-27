@@ -181,7 +181,7 @@ public sealed class PhoneAudio4FskStreamDecoderTests
         Assert.Equal(first.Payload, decoded[0].Payload);
         Assert.Equal(second.Payload, decoded[1].Payload);
         Assert.Equal(third.Payload, decoded[2].Payload);
-        Assert.InRange(decoder.BufferedSampleCount, 0, FourTonePhoneAudioModemProfile.PreambleSymbolCount * FourTonePhoneAudioModemProfile.SamplesPerSymbol - 1);
+        Assert.Equal(0, decoder.BufferedSampleCount);
     }
 
     [Fact]

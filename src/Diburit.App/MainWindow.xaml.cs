@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using Microsoft.Win32;
 using Diburit.App.Services;
+using Diburit.Audio.Windows;
+using Diburit.Core.Audio;
 
 namespace Diburit.App;
 
@@ -15,6 +17,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<PhoneDeviceItem> _devices = new();
     private readonly ObservableCollection<string> _contacts = new();
     private readonly ObservableCollection<string> _history = new();
+    private readonly WindowsAudioEndpointCatalog _audioEndpointCatalog = new();
+    private readonly ObservableCollection<AudioEndpointInfo> _renderAudioEndpoints = new();
     private bool _isMuted;
 
     public MainWindow()
@@ -23,6 +27,9 @@ public partial class MainWindow : Window
         DevicesComboBox.ItemsSource = _devices;
         ContactsList.ItemsSource = _contacts;
         HistoryList.ItemsSource = _history;
+        ModemOutputComboBox.ItemsSource = _renderAudioEndpoints;
+        CallAudioOutputComboBox.ItemsSource = _renderAudioEndpoints;
+        Loaded += (_, _) => RefreshAudioEndpoints();
         RecordingButton.IsEnabled = false;
 
         _bridge.MessageReceived += OnBridgeMessage;
@@ -78,6 +85,40 @@ public partial class MainWindow : Window
         {
             PhoneStatusText.Text = "לא ניתן להפעיל את רכיב הדיבורית.";
             AddLog(ex.Message);
+        }
+    }
+
+    private void RefreshAudioEndpoints_Click(object sender, RoutedEventArgs e) =>
+        RefreshAudioEndpoints();
+
+    private void RefreshAudioEndpoints()
+    {
+        var previousModemId = (ModemOutputComboBox.SelectedItem as AudioEndpointInfo)?.Id;
+        var previousCallId = (CallAudioOutputComboBox.SelectedItem as AudioEndpointInfo)?.Id;
+
+        try
+        {
+            var endpoints = _audioEndpointCatalog.EnumerateActiveEndpoints();
+            _renderAudioEndpoints.Clear();
+            foreach (var endpoint in endpoints.Where(item => item.Direction == AudioEndpointDirection.Render))
+                _renderAudioEndpoints.Add(endpoint);
+
+            ModemOutputComboBox.SelectedItem = _renderAudioEndpoints.FirstOrDefault(item => item.Id == previousModemId);
+            CallAudioOutputComboBox.SelectedItem = _renderAudioEndpoints.FirstOrDefault(item => item.Id == previousCallId);
+
+            var captureDefault = _audioEndpointCatalog.GetDefaultCommunicationsCaptureEndpoint();
+            var renderDefault = _audioEndpointCatalog.GetDefaultCommunicationsRenderEndpoint();
+            DefaultCommunicationsMicText.Text = captureDefault.Name;
+            DefaultCommunicationsRenderText.Text = renderDefault.Name;
+            AudioEndpointStatusText.Text = $"נמצאו {endpoints.Count(item => item.Direction == AudioEndpointDirection.Render)} התקני השמעה פעילים ו־{endpoints.Count(item => item.Direction == AudioEndpointDirection.Capture)} התקני הקלטה פעילים. מזהי התקנים נשמרים בזיכרון בלבד.";
+            AddLog("רשימת התקני השמע עודכנה.");
+        }
+        catch (Exception exception)
+        {
+            AudioEndpointStatusText.Text = "לא ניתן לקרוא את התקני השמע: " + exception.Message;
+            DefaultCommunicationsMicText.Text = "לא זמין";
+            DefaultCommunicationsRenderText.Text = "לא זמין";
+            AddLog(AudioEndpointStatusText.Text);
         }
     }
 

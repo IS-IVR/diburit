@@ -4,8 +4,8 @@ using NAudio.CoreAudioApi;
 namespace Diburit.Audio.Windows;
 
 /// <summary>
-/// Lists active Windows audio endpoints. This is an endpoint inventory only:
-/// it does not create an HFP Hands-Free Bluetooth role or open a call's SCO link.
+/// Lists active Windows audio endpoints and reports the current communications defaults.
+/// This is an endpoint inventory only: it does not create an HFP Hands-Free role or open a call's SCO link.
 /// </summary>
 public sealed class WindowsAudioEndpointCatalog : IAudioEndpointCatalog
 {
@@ -23,6 +23,19 @@ public sealed class WindowsAudioEndpointCatalog : IAudioEndpointCatalog
             .ToArray();
     }
 
+    public AudioEndpointInfo GetDefaultCommunicationsCaptureEndpoint() =>
+        GetDefaultEndpoint(DataFlow.Capture, AudioEndpointDirection.Capture);
+
+    public AudioEndpointInfo GetDefaultCommunicationsRenderEndpoint() =>
+        GetDefaultEndpoint(DataFlow.Render, AudioEndpointDirection.Render);
+
+    private static AudioEndpointInfo GetDefaultEndpoint(DataFlow flow, AudioEndpointDirection direction)
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        using var device = enumerator.GetDefaultAudioEndpoint(flow, Role.Communications);
+        return new AudioEndpointInfo(device.ID, device.FriendlyName, direction, device.State.ToString());
+    }
+
     private static void AddEndpoints(
         MMDeviceEnumerator enumerator,
         DataFlow dataFlow,
@@ -30,7 +43,6 @@ public sealed class WindowsAudioEndpointCatalog : IAudioEndpointCatalog
         ICollection<AudioEndpointInfo> results)
     {
         var devices = enumerator.EnumerateAudioEndPoints(dataFlow, DeviceState.Active);
-
         foreach (var device in devices)
         {
             results.Add(new AudioEndpointInfo(
