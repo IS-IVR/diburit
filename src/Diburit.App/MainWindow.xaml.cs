@@ -111,16 +111,27 @@ public partial class MainWindow : Window
             foreach (var endpoint in endpoints.Where(item => item.Direction == AudioEndpointDirection.Capture))
                 _captureAudioEndpoints.Add(endpoint);
 
-            var captureDefault = _audioEndpointCatalog.GetDefaultCommunicationsCaptureEndpoint();
-            var renderDefault = _audioEndpointCatalog.GetDefaultCommunicationsRenderEndpoint();
-            ModemOutputComboBox.SelectedItem = _renderAudioEndpoints.FirstOrDefault(item => item.Id == previousModemId);
-            CallAudioOutputComboBox.SelectedItem = _renderAudioEndpoints.FirstOrDefault(item => item.Id == previousCallId);
+            AudioEndpointInfo? captureDefault = null;
+            AudioEndpointInfo? renderDefault = null;
+            try { captureDefault = _audioEndpointCatalog.GetDefaultCommunicationsCaptureEndpoint(); }
+            catch (Exception exception) { AddLog("לא נמצאה כניסת ברירת מחדל לתקשורת: " + exception.Message); }
+            try { renderDefault = _audioEndpointCatalog.GetDefaultCommunicationsRenderEndpoint(); }
+            catch (Exception exception) { AddLog("לא נמצאה יציאת ברירת מחדל לתקשורת: " + exception.Message); }
+
+            ModemOutputComboBox.SelectedItem =
+                _renderAudioEndpoints.FirstOrDefault(item => item.Id == previousModemId) ??
+                _renderAudioEndpoints.FirstOrDefault(item => item.Id == renderDefault?.Id) ??
+                _renderAudioEndpoints.FirstOrDefault();
+            CallAudioOutputComboBox.SelectedItem =
+                _renderAudioEndpoints.FirstOrDefault(item => item.Id == previousCallId) ??
+                _renderAudioEndpoints.FirstOrDefault(item => item.Id == renderDefault?.Id);
             ModemMicrophoneComboBox.SelectedItem =
                 _captureAudioEndpoints.FirstOrDefault(item => item.Id == previousMicrophoneId) ??
-                _captureAudioEndpoints.FirstOrDefault(item => item.Id == captureDefault.Id);
+                _captureAudioEndpoints.FirstOrDefault(item => item.Id == captureDefault?.Id) ??
+                _captureAudioEndpoints.FirstOrDefault();
 
-            DefaultCommunicationsMicText.Text = captureDefault.Name;
-            DefaultCommunicationsRenderText.Text = renderDefault.Name;
+            DefaultCommunicationsMicText.Text = captureDefault?.Name ?? "לא הוגדרה כניסת ברירת מחדל לתקשורת";
+            DefaultCommunicationsRenderText.Text = renderDefault?.Name ?? "לא הוגדרה יציאת ברירת מחדל לתקשורת";
             AudioEndpointStatusText.Text = $"נמצאו {_renderAudioEndpoints.Count} התקני השמעה ו־{_captureAudioEndpoints.Count} התקני הקלטה פעילים.";
             AddLog("רשימת התקני השמע עודכנה.");
         }
