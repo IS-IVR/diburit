@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MODIFIED BY IS-IVR from YAHBDK Diburit 1.18.0.0; attribution: third_party/YAHBDK/NOTICE. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap13="http://schemas.microsoft.com/appx/manifest/uap/windows10/13"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 uap13 rescap">
+  <Identity Name="ISIVR.Diburit.HandsFree" Publisher="CN=IS-IVR" Version="1.18.0.0" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>דיבורית - חיבור לטלפון</DisplayName>
+    <PublisherDisplayName>IS-IVR, based on YAHBDK Diburit</PublisherDisplayName>
+    <Logo>logo.png</Logo>
+  </Properties>
+  <Resources><Resource Language="en-us"/></Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.20348.0" MaxVersionTested="10.0.26300.0"/>
+  </Dependencies>
+  <Capabilities>
+    <uap:Capability Name="phoneCall"/>
+    <rescap:Capability Name="runFullTrust"/>
+    <rescap:Capability Name="unvirtualizedResources"/>
+    <rescap:Capability Name="phoneLineTransportManagement"/>
+    <DeviceCapability Name="bluetooth"/>
+    <DeviceCapability Name="microphone"/>
+  </Capabilities>
+  <Applications>
+    <Application Id="App" Executable="HfpBridge.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="דיבורית - חיבור לטלפון" Description="רכיב חיבור הטלפון של דיבורית"
+        BackgroundColor="transparent" Square150x150Logo="logo.png" Square44x44Logo="logo.png" AppListEntry="none"/>
+      <Extensions>
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="HfpBridge.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias><uap5:ExecutionAlias Alias="DiburitHfpBridge.exe"/></uap5:AppExecutionAlias>
+        </uap5:Extension>
+        <uap13:Extension Category="windows.phoneCallActivation"/>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>
