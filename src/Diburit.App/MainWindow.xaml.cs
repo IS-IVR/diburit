@@ -1,6 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.Text.Json;
 using System.Windows;
 using Diburit.App.Services;
 
@@ -10,7 +8,6 @@ public partial class MainWindow : Window
 {
     private readonly HfpBridgeClient _bridge = new();
     private readonly ObservableCollection<PhoneDeviceItem> _devices = new();
-    private int _logCount;
 
     public MainWindow()
     {
@@ -123,7 +120,7 @@ public partial class MainWindow : Window
 
     private void OnBridgeMessage(HfpBridgeMessage message)
     {
-        Dispatcher.BeginInvoke(() => HandleBridgeMessage(message));
+        Dispatcher.BeginInvoke(new Action(() => HandleBridgeMessage(message)));
     }
 
     private void HandleBridgeMessage(HfpBridgeMessage message)
@@ -206,10 +203,6 @@ public partial class MainWindow : Window
                 AddLog(PhoneStatusText.Text);
                 break;
 
-            case "connect_failed":
-                AddLog("החיבור נכשל: " + Get(data, "reason"));
-                break;
-
             case "error":
                 AddLog("שגיאת " + Get(data, "cmd") + ": " + Get(data, "message") + " " + Get(data, "code"));
                 break;
@@ -226,7 +219,7 @@ public partial class MainWindow : Window
 
     private void OnBridgeDiagnostic(string message)
     {
-        Dispatcher.BeginInvoke(() => AddLog(message));
+        Dispatcher.BeginInvoke(new Action(() => AddLog(message)));
     }
 
     private void AddLog(string message)
@@ -235,21 +228,20 @@ public partial class MainWindow : Window
             return;
 
         LogsList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  " + message);
-        _logCount++;
         while (LogsList.Items.Count > 150)
             LogsList.Items.RemoveAt(0);
         if (LogsList.Items.Count > 0)
             LogsList.ScrollIntoView(LogsList.Items[LogsList.Items.Count - 1]);
     }
 
-    private static string Get(JsonElement data, string name)
+    private static string Get(System.Text.Json.JsonElement data, string name)
     {
         if (!data.TryGetProperty(name, out var value))
             return "";
         return value.ValueKind switch
         {
-            JsonValueKind.String => value.GetString() ?? "",
-            JsonValueKind.Null => "",
+            System.Text.Json.JsonValueKind.String => value.GetString() ?? "",
+            System.Text.Json.JsonValueKind.Null => "",
             _ => value.ToString()
         };
     }
