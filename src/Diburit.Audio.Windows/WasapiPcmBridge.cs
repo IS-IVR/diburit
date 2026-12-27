@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
+using Diburit.Core.Transfer;
 
 namespace Diburit.Audio.Windows;
 
