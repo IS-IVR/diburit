@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows;
+using Microsoft.Win32;
 using Diburit.App.Services;
 
 namespace Diburit.App;
@@ -7,6 +8,7 @@ namespace Diburit.App;
 public partial class MainWindow : Window
 {
     private readonly HfpBridgeClient _bridge = new();
+    private readonly CallRecorderClient _recorder = new();
     private readonly ObservableCollection<PhoneDeviceItem> _devices = new();
 
     public MainWindow()
@@ -15,7 +17,12 @@ public partial class MainWindow : Window
         DevicesComboBox.ItemsSource = _devices;
         _bridge.MessageReceived += OnBridgeMessage;
         _bridge.Diagnostic += OnBridgeDiagnostic;
-        Closed += async (_, _) => await _bridge.DisposeAsync();
+        _recorder.StatusChanged += OnRecorderStatus;
+        Closed += async (_, _) =>
+        {
+            await _recorder.DisposeAsync();
+            await _bridge.DisposeAsync();
+        };
         AddLog("התוכנה הופעלה. להתקנה ראשונית יש ללחוץ על 'התקנת רכיב Bluetooth'.");
     }
 
@@ -116,6 +123,61 @@ public partial class MainWindow : Window
     {
         try { await _bridge.SendAsync("end"); }
         catch (Exception ex) { AddLog(ex.Message); }
+    }
+
+    private async void ToggleRecording_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_recorder.IsRecording)
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "שמירת הקלטת שיחה",
+                Filter = "קובץ שמע WAV (*.wav)|*.wav",
+                DefaultExt = ".wav",
+                AddExtension = true,
+                FileName = "שיחה-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".wav"
+            };
+
+            if (dialog.ShowDialog(this) != true)
+                return;
+
+            try
+            {
+                RecordingButton.IsEnabled = false;
+                await _recorder.StartAsync(dialog.FileName);
+                RecordingButton.Content = "עצור הקלטה";
+                AddLog("הקלטת השיחה החלה: " + dialog.FileName);
+            }
+            catch (Exception ex)
+            {
+                AddLog("לא ניתן להתחיל הקלטה: " + ex.Message);
+                MessageBox.Show(ex.Message, "הקלטת שיחה", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            finally
+            {
+                RecordingButton.IsEnabled = true;
+            }
+        }
+        else
+        {
+            try
+            {
+                RecordingButton.IsEnabled = false;
+                await _recorder.StopAsync();
+                RecordingButton.Content = "התחל הקלטה";
+                AddLog("ההקלטה נשמרה.");
+            }
+            catch (Exception ex)
+            {
+                AddLog("עצירת ההקלטה נכשלה: " + ex.Message);
+                MessageBox.Show(ex.Message, "הקלטת שיחה", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            finally
+            {
+                RecordingButton.Content = "התחל הקלטה";
+                RecordingButton.IsEnabled = true;
+            }
+        }
     }
 
     private void OnBridgeMessage(HfpBridgeMessage message)
@@ -220,6 +282,11 @@ public partial class MainWindow : Window
     private void OnBridgeDiagnostic(string message)
     {
         Dispatcher.BeginInvoke(new Action(() => AddLog(message)));
+    }
+
+    private void OnRecorderStatus(string message)
+    {
+        Dispatcher.BeginInvoke(new Action(() => AddLog("הקלטה: " + message)));
     }
 
     private void AddLog(string message)
