@@ -1,67 +1,68 @@
-# HFP Hands-Free Unit — החסם ההנדסי המרכזי
+# מימוש HFP ב־Windows — ממצאי המקור והחסם שנותר
 
-## תרחיש יעד
+## ממצא מרכזי מקוד המקור של YAHBDK
 
-- הטלפון: Audio Gateway (AG).
-- המחשב: Hands-Free Unit (HF).
-- ערוץ שליטה: RFCOMM.
-- ערוץ קול: SCO או eSCO.
+הפרויקט המקורי אינו מממש בעצמו RFCOMM/SCO או את תפקיד HFP Hands-Free. הוא משתמש בממשקי Windows:
 
-בתרחיש הזה הטלפון צריך לגלות שירות HFP HF במחשב ולהתחבר אליו. יצירת התקן מיקרופון/רמקול רגיל ב־Windows, או בחירת התקן Bluetooth קיים, אינה הופכת את המחשב ל־HF.
+- PhoneLineTransportDevice.GetDeviceSelector(PhoneLineTransport.Bluetooth) לאיתור התקני טלפון נתמכים.
+- PhoneLineTransportDevice.FromId ליצירת התקן טלפון.
+- RequestAccessAsync לבקשת גישה.
+- RegisterApp לרישום האפליקציה כיישום שמנהל Phone Line Transport.
+- ConnectAsync לחיבור לטלפון.
+- PhoneCallManager.RequestStoreAsync ו־RequestLineWatcher לאיתור קווי טלפון.
+- PhoneLine.DialWithResultAsync לחיוג.
+- PhoneCall.AcceptIncomingAsync, EndAsync, HoldAsync, ResumeFromHoldAsync, MuteAsync, UnmuteAsync ו־SendDtmfKeyAsync לניהול שיחה.
+- PhoneCall.ChangeAudioDeviceAsync(PhoneCallAudioDevice.LocalDevice) להעברת שמע השיחה למחשב, ו־RemoteDevice להחזרתו לטלפון.
 
-## אבני דרך נדרשות
+המשמעות: Windows הוא שמחזיק את מימוש Bluetooth/HFP והעברת שמע השיחה. היישום מבקש מה־OS לנהל שיחה ולנתב את השמע. אין כאן מימוש תוכנתי פרטי של ערוץ SCO.
 
-### A. גילוי ופרסום שירות
+## רישום החבילה הוא תנאי חובה
 
-- להגדיר ולפרסם את שירות HFP Hands-Free Unit (Service Class UUID 0x111E) בהתאם למימוש ולמגבלות Windows.
-- לאמת שהטלפון מציג את המחשב ברשימת התקני הדיבורית.
-- לתעד את דגם מתאם ה־Bluetooth, גרסת Windows וגרסת Bluetooth.
+הגשר מופעל כ־Windows AppX package עם Full Trust ויכולות:
+- phoneCall
+- phoneLineTransportManagement
+- runFullTrust
+- unvirtualizedResources
+- Bluetooth
+- microphone
 
-### B. ערוץ הבקרה
+ה־App Execution Alias של הפרויקט החדש הוא DiburitHfpBridge.exe. היישום מפעיל את הכינוי כדי ש־Windows יזהה את רכיב הגשר שרשום כחבילה.
 
-לממש RFCOMM framing וקריאת שורות AT מלאה. אין להניח שקריאה אחת מה־socket שווה לשורה אחת; שורה יכולה להגיע בחלקים אחדים, וקריאה אחת יכולה לכלול כמה שורות.
+רכיב החבילה נבנה ב־src/WindowsPhoneBridge/build.ps1 ונרשם למשתמש הנוכחי באמצעות Install-Bridge.ps1. אין צורך בהרשאות מנהל, אבל Windows Developer Mode ושירות AppX/Firewall פעיל נדרשים לרישום צדדי. הגשר המקורי מדווח במפורש על חסימת הרשאת phoneCall, כשל רישום, מכשיר לא זמין וניתוקי Bluetooth.
 
-תהליך SLC צריך להתבצע לפי גרסת HFP והיכולות שפורסמו. רצף בסיסי לבדיקה כולל:
-1. HF שולח BRSF עם מפת היכולות שלו.
-2. AG מחזיר BRSF.
-3. HF מבקש הגדרת מחוונים באמצעות CIND=?.
-4. HF מבקש ערכי מחוונים באמצעות CIND?.
-5. HF מפעיל דיווח מחוונים באמצעות CMER.
-6. פקודות אופציונליות, כגון CLIP או CHLD, רק אם היכולת והטלפון תומכים בהן.
+## מגבלת גרסת Windows
 
-יש לממש משא ומתן לפי מפרט HFP בפועל ולא להסתמך על הרצף המקוצר הזה לבדו.
+קוד המקור המקורי בודק CALLS_BUILD = 20348. לכן הגשר לא יפעל במערכות ישנות יותר. דרישת המוצר המוצהרת במקור היא Windows 11 x64.
 
-### C. פקודות ומצבי שיחה
+## ניתוב שמע לעומת זרם PCM
 
-פקודות בסיסיות שנדרש לתמוך בהן:
-- ATA — מענה.
-- ATD<number>; — חיוג.
-- AT+CHUP — ניתוק.
-- AT+CLIP — בקשת זיהוי מתקשר, בהתאם לתמיכת הטלפון.
-- AT+CMER — דיווח מחוונים.
+ChangeAudioDeviceAsync(LocalDevice) מעביר את שמע השיחה להתקני התקשורת המקומיים של Windows. הוא אינו מספק לאפליקציה raw SCO/eSCO או זרם PCM ישיר.
 
-יש לפרש תגובות OK/ERROR, RING, CIEV, CLIP, CIND, BRSF ואחרות לפי המפרט. יש לשמור על state machine מפורש ולא לנהל מצב שיחה לפי טקסט UI בלבד.
+הקלטת המקור Recorder.cs פותחת WASAPI capture על:
+- התקן render בתפקיד Communications (שמע הצד המרוחק).
+- התקן render ברירת מחדל נוסף אם הוא שונה.
+- התקן capture בתפקיד Communications (המיקרופון המקומי).
 
-### D. ערוץ שמע
+היא ממירה ל־16 kHz mono PCM, מערבבת שמע רמקול ומיקרופון וכותבת WAV. זה נתיב הקלטה, לא API של מודם חי ולא נתיב הזרקת שמע למיקרופון.
 
-- לפתוח ולסגור SCO/eSCO בהתאם להליך HFP.
-- להעביר שמע בשני הכיוונים.
-- להגדיר במפורש פורמט PCM, קצב דגימה, מספר ערוצים ו־latency.
-- לבדוק שהנתיב אינו עובר עיבוד שמוחק או מעוות את אות המודם.
-- לא להכריז על הצלחה על סמך ניגון WAV ברמקול בלבד.
+## דרישות להשלמת מודם העברת קבצים
 
-## החלטת מימוש ב־Windows
-
-יש לבדוק מול תיעוד Windows וה־WDK האם ניתן לממש את תפקיד HF הנדרש כיישום user-mode, האם נדרש Bluetooth profile provider/driver, או האם נדרש רכיב חומרה ייעודי. אין להניח ש־RfcommServiceProvider או WASAPI לבדם מספקים HFP HF מלא וערוץ SCO.
-
-כל מימוש driver חייב להיות מבודד בפרויקט נפרד, לכלול התקנה/הסרה נקייה, חתימה לפי דרישות Windows, בדיקות גרסאות ומנגנון rollback. אין לכלול driver לא חתום או לשנות הגדרות מערכת באופן שקט.
+1. **קבלה:** לבודד וללכוד את התקן ה־communications render שבו מושמע הצד המרוחק, בלי לערבב את המיקרופון המקומי.
+2. **שליחה:** להוכיח כיצד ניתן להזרים PCM אל uplink של שיחת הטלפון. השמעת WAV ברמקול רגיל אינה מוכיחה שהצליל מגיע למיקרופון של הטלפון.
+3. למדוד sample rate, channels, drift, latency, underrun/overrun והפרעות של מערכת השמע.
+4. לבטל או לשלוט ב־AGC, noise suppression, echo cancellation וכל עיבוד אחר שעלול לשנות את אות המודם.
+5. לחבר encoder/decoder רק אחרי שיש נתיב שמע אמין בשני הכיוונים.
 
 ## קריטריון קבלה
 
-החסם נחשב פתור רק לאחר שכל אלה מתקיימים:
-- הטלפון מזהה את המחשב כהתקן HFP.
-- ניתן להשלים SLC ללא ניתוקים.
-- ניתן לבצע שיחה יוצאת ולקבל שיחה נכנסת.
-- קול נשמע בשני הכיוונים.
-- היישום מקבל PCM רציף, עם מדידת איבודי דגימות.
-- התהליך נבדק לאחר ניתוק, כיבוי והפעלה מחדש.
+- הטלפון מופיע ב־Windows כ־PhoneLineTransport Bluetooth device.
+- AppX registration וה־PhoneCall access מצליחים.
+- חיבור/ניתוק וחיוג/מענה/ניתוק נבדקו מול טלפון אמיתי.
+- שמע דו־כיווני עובר בזמן שיחה.
+- לכידה נפרדת של downlink נמדדת ומאומתת.
+- שליחת אות בדיקה אל uplink מאומתת בהקלטה בצד המרוחק.
+- רק לאחר מכן ניתן לסמן את שכבת התקשורת למודם כזמינה.
+
+## אחריות מקור ורישוי
+
+מימוש גשר השיחות מבוסס על YAHBDK Diburit 1.18.0.0. שמות הקבצים, הייחוס, LICENSE ו־NOTICE נשמרים ב־third_party/YAHBDK/.
