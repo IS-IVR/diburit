@@ -267,6 +267,14 @@
                                   DisplayMemberPath="Name"
                                   ToolTip="בחר יציאת שמע וירטואלית המשויכת למיקרופון וירטואלי, לאחר התקנת פתרון מתאים" />
 
+                        <TextBlock Text="מיקרופון לקליטת אותות המודם"
+                                   FontWeight="SemiBold"
+                                   Margin="0,16,0,6" />
+                        <ComboBox x:Name="ModemMicrophoneComboBox"
+                                  Height="38"
+                                  DisplayMemberPath="Name"
+                                  ToolTip="בחר את כניסת המיקרופון הווירטואלי שאליה מחוברת יציאת המודם" />
+
                         <TextBlock Text="יציאת שמע שבה נשמע הצד המקומי של השיחה"
                                    FontWeight="SemiBold"
                                    Margin="0,16,0,6" />
@@ -274,6 +282,16 @@
                                   Height="38"
                                   DisplayMemberPath="Name"
                                   ToolTip="בחר את התקן הפלט שבו Windows משמיע את שמע שיחת הטלפון" />
+
+                        <Button x:Name="TestAudioRouteButton"
+                                Content="בדוק מעבר אות בין ההתקנים"
+                                Click="TestAudioRoute_Click"
+                                Height="38"
+                                Margin="0,18,0,0" />
+                        <TextBlock Text="הבדיקה משמיעה צליל 1kHz קצר בעוצמה נמוכה ליציאה שנבחרה, ומחפשת אותו במיקרופון שנבחר. אין שמירה של הקלטה."
+                                   Foreground="#596579"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
 
                         <Border Background="#FFF8FAFC"
                                 BorderBrush="#E5E9F0"
@@ -303,7 +321,7 @@
                                    TextWrapping="Wrap"
                                    Margin="0,12,0,0" />
 
-                        <TextBlock Text="הערה: בחירת התקנים כאן היא לצורכי תצורה ואבחון בלבד. לא נכלל בפרויקט מיקרופון וירטואלי, וההעברה דרך שיחת Bluetooth נשארת חסומה עד לאימות נתיב השמע בפועל."
+                        <TextBlock Text="הבדיקה מאמתת רק את המעבר בין שני התקני השמע שנבחרו. היא אינה מוכיחה שיישום שיחת Bluetooth משתמש במיקרופון הזה. אין להריץ אותה במהלך שיחה פעילה, אלא אם בחרת התקנים וירטואליים ייעודיים."
                                    Foreground="#8A4B18"
                                    TextWrapping="Wrap"
                                    Margin="0,14,0,0" />

@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<string> _history = new();
     private readonly WindowsAudioEndpointCatalog _audioEndpointCatalog = new();
     private readonly ObservableCollection<AudioEndpointInfo> _renderAudioEndpoints = new();
+    private readonly ObservableCollection<AudioEndpointInfo> _captureAudioEndpoints = new();
+    private readonly WindowsAudioRouteProbe _audioRouteProbe = new();
     private bool _isMuted;
 
     public MainWindow()
@@ -29,6 +31,7 @@ public partial class MainWindow : Window
         HistoryList.ItemsSource = _history;
         ModemOutputComboBox.ItemsSource = _renderAudioEndpoints;
         CallAudioOutputComboBox.ItemsSource = _renderAudioEndpoints;
+        ModemMicrophoneComboBox.ItemsSource = _captureAudioEndpoints;
         Loaded += (_, _) => RefreshAudioEndpoints();
         RecordingButton.IsEnabled = false;
 
@@ -94,23 +97,31 @@ public partial class MainWindow : Window
     private void RefreshAudioEndpoints()
     {
         var previousModemId = (ModemOutputComboBox.SelectedItem as AudioEndpointInfo)?.Id;
+        var previousMicrophoneId = (ModemMicrophoneComboBox.SelectedItem as AudioEndpointInfo)?.Id;
         var previousCallId = (CallAudioOutputComboBox.SelectedItem as AudioEndpointInfo)?.Id;
 
         try
         {
             var endpoints = _audioEndpointCatalog.EnumerateActiveEndpoints();
             _renderAudioEndpoints.Clear();
+            _captureAudioEndpoints.Clear();
+
             foreach (var endpoint in endpoints.Where(item => item.Direction == AudioEndpointDirection.Render))
                 _renderAudioEndpoints.Add(endpoint);
-
-            ModemOutputComboBox.SelectedItem = _renderAudioEndpoints.FirstOrDefault(item => item.Id == previousModemId);
-            CallAudioOutputComboBox.SelectedItem = _renderAudioEndpoints.FirstOrDefault(item => item.Id == previousCallId);
+            foreach (var endpoint in endpoints.Where(item => item.Direction == AudioEndpointDirection.Capture))
+                _captureAudioEndpoints.Add(endpoint);
 
             var captureDefault = _audioEndpointCatalog.GetDefaultCommunicationsCaptureEndpoint();
             var renderDefault = _audioEndpointCatalog.GetDefaultCommunicationsRenderEndpoint();
+            ModemOutputComboBox.SelectedItem = _renderAudioEndpoints.FirstOrDefault(item => item.Id == previousModemId);
+            CallAudioOutputComboBox.SelectedItem = _renderAudioEndpoints.FirstOrDefault(item => item.Id == previousCallId);
+            ModemMicrophoneComboBox.SelectedItem =
+                _captureAudioEndpoints.FirstOrDefault(item => item.Id == previousMicrophoneId) ??
+                _captureAudioEndpoints.FirstOrDefault(item => item.Id == captureDefault.Id);
+
             DefaultCommunicationsMicText.Text = captureDefault.Name;
             DefaultCommunicationsRenderText.Text = renderDefault.Name;
-            AudioEndpointStatusText.Text = $"נמצאו {endpoints.Count(item => item.Direction == AudioEndpointDirection.Render)} התקני השמעה פעילים ו־{endpoints.Count(item => item.Direction == AudioEndpointDirection.Capture)} התקני הקלטה פעילים. מזהי התקנים נשמרים בזיכרון בלבד.";
+            AudioEndpointStatusText.Text = $"נמצאו {_renderAudioEndpoints.Count} התקני השמעה ו־{_captureAudioEndpoints.Count} התקני הקלטה פעילים.";
             AddLog("רשימת התקני השמע עודכנה.");
         }
         catch (Exception exception)
@@ -119,6 +130,67 @@ public partial class MainWindow : Window
             DefaultCommunicationsMicText.Text = "לא זמין";
             DefaultCommunicationsRenderText.Text = "לא זמין";
             AddLog(AudioEndpointStatusText.Text);
+        }
+    }
+
+    private async void TestAudioRoute_Click(object sender, RoutedEventArgs e)
+    {
+        if (ModemOutputComboBox.SelectedItem is not AudioEndpointInfo renderEndpoint ||
+            ModemMicrophoneComboBox.SelectedItem is not AudioEndpointInfo captureEndpoint)
+        {
+            MessageBox.Show(
+                "בחר יציאת השמעה ומיקרופון לפני בדיקת המסלול.",
+                "בדיקת שמע",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        var confirmation = MessageBox.Show(
+            "הבדיקה תשמיע צליל קצר בעוצמה נמוכה ליציאת השמע שנבחרה ותבדוק אם הוא מגיע למיקרופון שנבחר. אין להריץ בזמן שיחה פעילה, אלא אם נבחרו התקנים וירטואליים ייעודיים. להמשיך?",
+            "בדיקת מסלול שמע",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        TestAudioRouteButton.IsEnabled = false;
+        AudioEndpointStatusText.Text = "משמיע אות בדיקה ומודד את כניסת המיקרופון...";
+        try
+        {
+            var result = await _audioRouteProbe.RunAsync(renderEndpoint.Id, captureEndpoint.Id);
+            var analysis = result.Analysis;
+            var rms = analysis.RmsLevel * 100;
+            var tone = analysis.ToneAmplitude * 100;
+
+            if (result.ToneDetected)
+            {
+                AudioEndpointStatusText.Text =
+                    $"האות הגיע למיקרופון שנבחר. עוצמת 1kHz: {tone:F1}% | RMS: {rms:F1}% | דגימות: {analysis.SampleCount:N0}. זה מאמת את זוג ההתקנים בלבד, לא את ניתוב שיחת Bluetooth.";
+                AddLog("בדיקת שמע הצליחה: האות הגיע מ־" + result.RenderEndpointName + " אל " + result.CaptureEndpointName + ".");
+                MessageBox.Show(AudioEndpointStatusText.Text, "בדיקת שמע הצליחה", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                AudioEndpointStatusText.Text =
+                    $"לא זוהה אות 1kHz במיקרופון. התקבלו {analysis.SampleCount:N0} דגימות; RMS: {rms:F1}%; עוצמת 1kHz: {tone:F1}%. בדוק שהיציאה מחוברת לכניסה הווירטואלית המתאימה ושההתקנים אינם מושתקים.";
+                AddLog("בדיקת שמע לא זיהתה אות. יציאה: " + result.RenderEndpointName + "; כניסה: " + result.CaptureEndpointName + ".");
+                MessageBox.Show(AudioEndpointStatusText.Text, "לא זוהה אות", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            AudioEndpointStatusText.Text = "בדיקת השמע בוטלה.";
+        }
+        catch (Exception exception)
+        {
+            AudioEndpointStatusText.Text = "בדיקת השמע נכשלה: " + exception.Message;
+            AddLog(AudioEndpointStatusText.Text);
+            MessageBox.Show(AudioEndpointStatusText.Text, "בדיקת שמע", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            TestAudioRouteButton.IsEnabled = true;
         }
     }
 
