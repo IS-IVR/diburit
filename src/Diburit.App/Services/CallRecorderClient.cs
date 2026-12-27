@@ -1,3 +1,4 @@
+using System.IO;
 using System.Diagnostics;
 
 namespace Diburit.App.Services;
@@ -57,8 +58,8 @@ public sealed class CallRecorderClient : IAsyncDisposable
         {
             if (!await started.Task.WaitAsync(timeout.Token).ConfigureAwait(false))
             {
-                var exitCode = await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-                throw new InvalidOperationException("מקליט השיחה לא התחיל. קוד יציאה: " + exitCode);
+                await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+                throw new InvalidOperationException("מקליט השיחה לא התחיל. קוד יציאה: " + process.ExitCode);
             }
         }
         catch
