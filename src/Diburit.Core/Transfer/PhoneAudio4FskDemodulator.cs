@@ -225,7 +225,7 @@ public static class PhoneAudio4FskDemodulator
             if (!TryReadPair(pcm, ref cursor, out var pair))
                 return false;
 
-            value = (value << 2) | pair;
+            value = (value << 2) | checked((uint)pair);
         }
 
         return true;
