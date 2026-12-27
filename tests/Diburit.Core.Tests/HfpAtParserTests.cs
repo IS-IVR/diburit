@@ -7,7 +7,7 @@ public sealed class HfpAtParserTests
     [Fact]
     public void ParsesOkResponse()
     {
-        var result = HfpAtParser.ParseLine("\\r\\nOK\\r\\n");
+        var result = HfpAtParser.ParseLine("\r\nOK\r\n");
 
         Assert.Equal(HfpAtMessageKind.Ok, result.Kind);
     }
@@ -25,7 +25,7 @@ public sealed class HfpAtParserTests
     [Fact]
     public void ParsesCallerId()
     {
-        var result = HfpAtParser.ParseLine("+CLIP: \"035555555\",129");
+        var result = HfpAtParser.ParseLine("+CLIP: ""035555555"",129");
 
         Assert.Equal(HfpAtMessageKind.CallerId, result.Kind);
         Assert.Equal("035555555", result.Argument);
