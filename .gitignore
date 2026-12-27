@@ -1,0 +1,26 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+TestResults/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.cache
+
+# Generated packages
+*.nupkg
+*.snupkg
+
+# Local logs and captures
+*.log
+*.wav
+*.pcm
+*.raw
+captures/

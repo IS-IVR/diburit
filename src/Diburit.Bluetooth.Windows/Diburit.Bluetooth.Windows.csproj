@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>Diburit.Bluetooth.Windows</RootNamespace>
+    <AssemblyName>Diburit.Bluetooth.Windows</AssemblyName>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Diburit.Core/Diburit.Core.csproj" />
+  </ItemGroup>
+</Project>
