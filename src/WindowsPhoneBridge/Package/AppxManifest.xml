@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- MODIFIED BY IS-IVR from YAHBDK Diburit 1.18.0.0; attribution: third_party/YAHBDK/NOTICE. -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap13="http://schemas.microsoft.com/appx/manifest/uap/windows10/13"
