@@ -42,20 +42,25 @@ public sealed class FileTransferReceiver
 
         if (_assembly is not null)
         {
-            if (_assembly.Manifest.TransferId != manifest.TransferId ||
-                _assembly.Manifest != manifest)
+            if (_assembly.Manifest.TransferId == manifest.TransferId)
             {
-                throw new InvalidDataException("A different transfer is already active. Reset the receiver first.");
+                if (_assembly.Manifest != manifest)
+                    throw new InvalidDataException("The active transfer ID was reused with different manifest data.");
+
+                return new TransferReceiveResult(
+                    TransferReceiveStatus.ManifestAccepted,
+                    new[] { CreateManifestAcknowledgement(manifest.TransferId) },
+                    _assembly.ReceivedCount,
+                    checked((int)manifest.TotalPackets),
+                    _assembly.CompletedFile);
             }
 
-            return new TransferReceiveResult(
-                TransferReceiveStatus.ManifestAccepted,
-                new[] { CreateManifestAcknowledgement(manifest.TransferId) },
-                _assembly.ReceivedCount,
-                checked((int)manifest.TotalPackets),
-                _assembly.CompletedFile);
+            if (_assembly.CompletedFile is null)
+                throw new InvalidDataException("A different transfer is already active. Finish or reset it first.");
         }
 
+        // Keep a completed assembly until a new manifest arrives so a retransmitted
+        // final data packet can still receive its ACK and completion response.
         _assembly = new ReceiveAssembly(manifest);
         return new TransferReceiveResult(
             TransferReceiveStatus.ManifestAccepted,
