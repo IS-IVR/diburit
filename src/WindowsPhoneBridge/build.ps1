@@ -1,3 +1,4 @@
+# MODIFIED BY IS-IVR: adapted from YAHBDK Diburit 1.18.0.0; see third_party/YAHBDK/NOTICE.
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $package = Join-Path $here 'Package'
