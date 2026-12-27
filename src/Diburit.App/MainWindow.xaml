@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="דיבורית"
-        Width="900"
-        Height="720"
-        MinWidth="760"
-        MinHeight="620"
+        Width="980"
+        Height="790"
+        MinWidth="820"
+        MinHeight="680"
         FlowDirection="RightToLeft"
         WindowStartupLocation="CenterScreen"
         Background="#FFF5F6F8">
@@ -15,7 +15,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="150" />
+            <RowDefinition Height="145" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,18">
@@ -81,90 +81,176 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="2"
-                Background="White"
-                BorderBrush="#D9DEE7"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="16"
-                Margin="0,0,0,14">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <TextBlock Grid.Row="0"
-                           Text="ניהול שיחה"
-                           FontSize="17"
-                           FontWeight="SemiBold"
-                           Foreground="#172033" />
-                <TextBlock Grid.Row="1"
-                           x:Name="CallStatusText"
-                           Text="אין שיחה פעילה."
-                           Foreground="#596579"
-                           Margin="0,8,0,12" />
-                <Grid Grid.Row="2">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <StackPanel Grid.Row="0" Orientation="Horizontal">
-                        <TextBox x:Name="NumberTextBox"
-                                 Width="260"
-                                 Height="38"
-                                 FlowDirection="LeftToRight"
-                                 VerticalContentAlignment="Center"
-                                 FontSize="16"
-                                 MaxLength="40"
-                                 ToolTip="מספר טלפון לחיוג" />
-                        <Button Content="חייג"
-                                Click="Dial_Click"
-                                MinWidth="90" />
-                        <Button Content="ענה"
-                                Click="Answer_Click"
-                                MinWidth="90" />
-                        <Button Content="סיים שיחה"
-                                Click="End_Click"
-                                MinWidth="110" />
-                        <Button x:Name="RecordingButton"
-                                Content="התחל הקלטה"
-                                Click="ToggleRecording_Click"
-                                MinWidth="120" />
-                    </StackPanel>
-                    <TextBlock Grid.Row="1"
-                               Text="החיוג, המענה וניתוב השמע מתבצעים באמצעות ממשקי Windows של רכיב הדיבורית."
-                               Foreground="#596579"
-                               TextWrapping="Wrap"
-                               Margin="2,10,2,6" />
-                    <Border Grid.Row="2"
-                            Background="#FFF8FAFC"
-                            BorderBrush="#E5E9F0"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="12">
-                        <StackPanel>
-                            <TextBlock Text="העברת קבצים דרך השיחה"
-                                       FontWeight="SemiBold"
-                                       FontSize="15"
-                                       Foreground="#172033" />
-                            <TextBlock Text="מודול Titanium עדיין אינו מחובר לזרם השמע. נדרש להשלים ולבדוק קליטה והשמעת נתונים דרך התקני השיחה של Windows לפני הפעלת ההעברה."
-                                       Foreground="#596579"
-                                       TextWrapping="Wrap"
-                                       Margin="0,7,0,0" />
+        <TabControl Grid.Row="2"
+                    Background="White"
+                    BorderBrush="#D9DEE7"
+                    BorderThickness="1"
+                    Padding="8">
+            <TabItem Header="שיחות">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <Grid Margin="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0"
+                                   x:Name="CallStatusText"
+                                   Text="אין שיחה פעילה."
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Foreground="#172033"
+                                   Margin="2,0,2,14" />
+
+                        <StackPanel Grid.Row="1" Orientation="Horizontal">
+                            <TextBox x:Name="NumberTextBox"
+                                     Width="280"
+                                     Height="38"
+                                     FlowDirection="LeftToRight"
+                                     VerticalContentAlignment="Center"
+                                     FontSize="16"
+                                     MaxLength="40"
+                                     ToolTip="מספר טלפון לחיוג" />
+                            <Button Content="חייג"
+                                    Click="Dial_Click"
+                                    MinWidth="90" />
+                            <Button Content="חייג כשיחה נוספת"
+                                    Click="DialMore_Click"
+                                    MinWidth="140" />
+                            <Button Content="ענה"
+                                    Click="Answer_Click"
+                                    MinWidth="90" />
+                            <Button Content="סיים שיחה"
+                                    Click="End_Click"
+                                    MinWidth="110" />
                         </StackPanel>
-                    </Border>
-                </Grid>
-            </Grid>
-        </Border>
+
+                        <WrapPanel Grid.Row="2" Margin="0,12,0,0">
+                            <Button Content="עבור לשיחה ממתינה"
+                                    Click="SecondCall_Click"
+                                    MinWidth="145" />
+                            <Button Content="דחה שיחה ממתינה"
+                                    Click="RejectSecond_Click"
+                                    MinWidth="135" />
+                            <Button x:Name="MuteButton"
+                                    Content="השתק מיקרופון"
+                                    Click="ToggleMute_Click"
+                                    MinWidth="125" />
+                            <Button Content="העבר שמע לטלפון"
+                                    Click="RouteToPhone_Click"
+                                    MinWidth="135" />
+                            <Button Content="העבר שמע למחשב"
+                                    Click="RouteToPc_Click"
+                                    MinWidth="135" />
+                            <Button Content="בדיקת שמע"
+                                    Click="Sound_Click"
+                                    MinWidth="100" />
+                        </WrapPanel>
+
+                        <StackPanel Grid.Row="3"
+                                    Orientation="Horizontal"
+                                    Margin="0,10,0,0">
+                            <TextBlock Text="שלוחה:"
+                                       VerticalAlignment="Center"
+                                       Margin="4" />
+                            <TextBox x:Name="DtmfTextBox"
+                                     Width="130"
+                                     Height="34"
+                                     FlowDirection="LeftToRight"
+                                     VerticalContentAlignment="Center"
+                                     MaxLength="1" />
+                            <Button Content="שלח DTMF"
+                                    Click="SendDtmf_Click"
+                                    MinWidth="105" />
+                            <Button x:Name="RecordingButton"
+                                    Content="התחל הקלטה"
+                                    Click="ToggleRecording_Click"
+                                    MinWidth="120"
+                                    IsEnabled="False" />
+                        </StackPanel>
+
+                        <Border Grid.Row="4"
+                                Background="#FFF8FAFC"
+                                BorderBrush="#E5E9F0"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12"
+                                Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="העברת קבצים דרך השיחה"
+                                           FontWeight="SemiBold"
+                                           FontSize="15"
+                                           Foreground="#172033" />
+                                <TextBlock Text="מודול Titanium עדיין אינו מחובר לזרם השמע. נדרש להשלים ולבדוק קליטה והשמעת נתונים דרך התקני השיחה של Windows לפני הפעלת ההעברה."
+                                           Foreground="#596579"
+                                           TextWrapping="Wrap"
+                                           Margin="0,7,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Grid.Row="5"
+                                   Text="הערה: מקליט השיחה שומר WAV משולב של שמע הרמקול והמיקרופון. הוא אינו זרם PCM למודם."
+                                   Foreground="#7A8495"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Margin="2,12,2,0" />
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="אנשי קשר">
+                <DockPanel Margin="12">
+                    <StackPanel DockPanel.Dock="Top"
+                                Orientation="Horizontal"
+                                Margin="0,0,0,10">
+                        <Button Content="טען אנשי קשר מהטלפון"
+                                Click="LoadContacts_Click"
+                                MinWidth="180" />
+                        <TextBlock Text="הטעינה מתבצעת דרך Bluetooth PBAP."
+                                   Foreground="#596579"
+                                   VerticalAlignment="Center"
+                                   Margin="8,0,0,0" />
+                    </StackPanel>
+                    <ListBox x:Name="ContactsList"
+                             Background="White"
+                             BorderBrush="#E5E9F0"
+                             FontSize="14"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="שיחות אחרונות">
+                <DockPanel Margin="12">
+                    <StackPanel DockPanel.Dock="Top"
+                                Orientation="Horizontal"
+                                Margin="0,0,0,10">
+                        <Button Content="טען שיחות אחרונות"
+                                Click="LoadCalls_Click"
+                                MinWidth="180" />
+                        <TextBlock Text="המידע נקרא מהטלפון דרך Bluetooth PBAP."
+                                   Foreground="#596579"
+                                   VerticalAlignment="Center"
+                                   Margin="8,0,0,0" />
+                    </StackPanel>
+                    <ListBox x:Name="HistoryList"
+                             Background="White"
+                             BorderBrush="#E5E9F0"
+                             FontSize="14"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                </DockPanel>
+            </TabItem>
+        </TabControl>
 
         <TextBlock Grid.Row="3"
                    Text="יומן פעולות ואבחון"
                    FontSize="14"
                    FontWeight="SemiBold"
                    Foreground="#172033"
-                   Margin="2,0,2,6" />
+                   Margin="2,12,2,6" />
 
         <ListBox Grid.Row="4"
                  x:Name="LogsList"
