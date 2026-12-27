@@ -1,69 +1,82 @@
-# דיבורית — HFP + העברת קבצים בקול
+# דיבורית — ניהול שיחות והעברת קבצים בקול
 
-פרויקט Windows עצמאי שמטרתו לשלב:
-1. חיבור טלפון למחשב בתפקיד Bluetooth Hands-Free Unit (HF).
-2. שליטה בשיחה מהמחשב.
-3. העברת קבצים על גבי ערוץ השמע של השיחה, ללא תלות בחיבור אינטרנט במחשב המקבל.
+יישום Windows בעברית שמחבר טלפון Bluetooth למחשב, מאפשר ניהול שיחות מהמחשב, ומיועד להרחבה להעברת קבצים דרך שמע השיחה.
 
-> **מצב נוכחי:** זהו בסיס הנדסי ראשוני, לא מוצר עובד ולא מימוש מלא של HFP. עדיין אין כאן רכיב שמציג את Windows כהתקן HFP Hands-Free לטלפון. חיוג והעברת קבצים מושבתים בממשק עד שהחיבור נבדק מול טלפון אמיתי.
+הפרויקט נוצר במאגר GitHub עצמאי. שכבת שיחות Windows מבוססת על רכיב HFP של פרויקט **דיבורית** המקורי מאת **@YAHBDK**, ברישיון Apache 2.0, תוך שמירת הקרדיט והרישיון. פרטי המקור והשינויים נמצאים ב־third_party/YAHBDK/UPSTREAM.md.
 
-## עקרון התכנון
+## מה כבר נמצא במאגר
 
-הטלפון הוא Audio Gateway (AG); המחשב צריך לפעול כ־Hands-Free Unit (HF). שכבת HFP אחראית לגילוי, הקמת ערוץ הבקרה RFCOMM, משא ומתן על יכולות, פקודות AT וחיבור שמע SCO/eSCO. רק לאחר שהשכבה הזאת קיימת אפשר להעביר את שמע השיחה למודם הנתונים.
+- ממשק WPF עברי RTL.
+- איתור טלפונים מצומדים באמצעות Windows PhoneLineTransport APIs.
+- רישום רכיב AppX עם יכולות Windows הנדרשות לטיפול בשיחות.
+- חיבור וניתוק מהטלפון, חיוג, מענה וסיום שיחה.
+- קבלת אירועי מצב מהטלפון, מעקב חיבור מחדש וניתוב שמע דרך Windows.
+- הקלטת שיחה לקובץ WAV בעזרת רכיב ההקלטה המקורי.
+- כלי PBAP/OBEX לקריאת אנשי קשר ויומן שיחות דרך Bluetooth (שכבת הגשר קיימת; ממשק אנשי קשר עדיין בפיתוח).
+- בדיקות יחידה למנתח הודעות HFP ול־framing של שורות RFCOMM.
+- GitHub Actions לבנייה ובדיקות ב־Windows.
 
-שכבות הפרויקט מופרדות:
-- **HFP / Bluetooth:** תפקיד HF, חיבור, פקודות AT ומצב שיחה.
-- **Audio:** זרם PCM דו־כיווני עם בחירת התקנים, תזמון וניטור.
-- **Transfer:** פרופיל מודם אקוסטי, קידוד/פענוח, בדיקת תקינות ושמירת קובץ.
-- **UI:** ממשק עברי שמציג בבירור מה מחובר ומה עדיין לא זמין.
+## מה עדיין לא הושלם
 
-## מודם הנתונים
+- חיבור מלא של אנשי קשר, היסטוריית שיחות, שיחה ממתינה, DTMF והשתקת מיקרופון לממשק.
+- זרם PCM חי ונפרד המיועד למודם נתונים. Recorder.cs הוא מקליט WAV ולא ממשק מודם.
+- קידוד ופענוח מלאים ותואמים של פרוטוקול Titanium.
+- העברת נתונים דרך שיחה אמיתית ובדיקות מול טלפונים ומתאמי Bluetooth שונים.
 
-הדיון הציבורי של פרויקט Titanium מתאר פרופיל ניסיוני עם 8,000 דגימות לשנייה, 40 Baud, FSK בתדרי 900/1700Hz, תיקון Reed–Solomon של 20 סמלים, Interleaving במדרגה 40, אות סנכרון Chirp באורך 0.8 שניות ובית קסם ASCII B (0x42). אלה פרמטרים שפורסמו, אך אין להסיק מהם לבדם את כל פורמט המסגרות. לכן לא נכריז על תאימות מלאה עד שמימוש עצמאי ייבדק מול קובצי WAV מקוריים ומקרי בדיקה.
+**אין כרגע אפשרות להעביר קבצים דרך שיחת טלפון מתוך הממשק.** כפתור ההעברה לא יופעל עד להשלמת מודם תואם והוכחת נתיב שמע נכנס ויוצא.
 
-## דרישות פיתוח
+## דרישות מערכת
 
-- Windows 10/11 x64; הבדיקות הראשונות יתבצעו ב־Windows 11.
-- .NET 10 LTS.
-- Visual Studio 2026 או .NET 10 SDK.
-- Bluetooth Classic adapter שתומך ב־HFP וב־SCO/eSCO, ובטלפון שמאפשר חיבור HFP.
+- Windows 11 x64, build 22000 ומעלה. רכיב Windows Calls שבו משתמש הגשר דורש build 20348 ומעלה; ההפעלה המיועדת והבדיקות הראשונות הן Windows 11.
+- מתאם Bluetooth Classic וטלפון התומך בדיבורית Bluetooth.
+- .NET 10 SDK.
+- PowerShell ו־Windows WinMetadata תחת %WINDIR%\System32\WinMetadata.
+
+בהפעלה הראשונה צריך לאפשר Developer Mode כדי לרשום את רכיב AppX ללא חתימת חנות. Windows עשוי לבקש גם אישור גישה לשיחות ולטלפון.
 
 ## בנייה
 
 ב־PowerShell, מתיקיית המאגר:
 
-    dotnet restore Diburit.sln
-    dotnet build Diburit.sln -c Release
-    dotnet test Diburit.sln -c Release
+    .\build.ps1
 
-## סטטוס רכיבים
+הסקריפט:
+1. מבצע restore לפתרון.
+2. בונה את HfpBridge.exe ואת Voice.exe באמצעות Windows WinMetadata.
+3. בונה את יישום WPF.
+4. מריץ בדיקות יחידה.
 
-| רכיב | מצב |
-|---|---|
-| שלד פתרון וממשק עברי | קיים |
-| ניתוח ראשוני של פקודות AT | קיים, דורש הרחבה לפי HFP |
-| טיפול בחיתוך/איחוד שורות RFCOMM | קיים ברמת framing |
-| זיהוי התקני שמע של Windows | קיים כאבחון בלבד |
-| Windows בתפקיד HFP Hands-Free | חסר — חסם מרכזי |
-| זרם SCO/eSCO דו־כיווני | חסר — תלוי בפתרון HFP |
-| Titanium encoder/decoder תואם | חסר — דורש מפרט מסגרות ובדיקות תאימות |
-| בדיקות חומרה מול טלפון | טרם בוצעו |
+הפלט נמצא ב־src/Diburit.App/bin/Release/net10.0-windows10.0.20348.0/.
 
-## תיעוד הנדסי
+להתקנה ראשונית מפעילים את Install-Bridge.ps1 מתוך תיקיית הפלט, או משתמשים בכפתור ההתקנה בממשק. להסרה מפעילים את Uninstall-Bridge.ps1.
 
-- [ארכיטקטורה](docs/ARCHITECTURE.md)
-- [חסם HFP ותכנון תפקיד HF](docs/HFP-HF-IMPLEMENTATION.md)
-- [פרופיל מודם ודרישות תאימות](docs/TITANIUM-COMPATIBILITY.md)
-- [תוכנית בדיקות](docs/TEST-PLAN.md)
-- [הנחיות למפתח שממשיך את העבודה](CONTRIBUTING.md)
+## מבנה הפרויקט
 
-## מקורות טכניים
+- src/Diburit.Core — חוזים וטיפוסים בלתי תלויים ב־Windows.
+- src/Diburit.Audio.Windows — גילוי התקני שמע ב־Windows.
+- src/Diburit.Bluetooth.Windows — מצב שכבת Bluetooth.
+- src/WindowsPhoneBridge/Upstream — רכיבי גשר/הקלטה המבוססים על המקור של YAHBDK.
+- src/Diburit.App — ממשק WPF, חיבור לגשר והקלטת שיחה.
+- tests/Diburit.Core.Tests — בדיקות יחידה.
+- docs — ארכיטקטורה, מימוש HFP, תאימות Titanium ותוכנית בדיקות.
 
-- [Microsoft: Bluetooth Classic Audio — HFP/A2DP endpoints](https://learn.microsoft.com/en-us/windows-hardware/drivers/bluetooth/bluetooth-classic-audio)
-- [Microsoft: Bluetooth HFP device startup](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/startup)
-- [Microsoft: Bluetooth HFP bypass audio streaming](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/bluetooth-hfp-bypass-audio-streaming)
-- [דיון פרוטוקול Titanium והקוד שפורסם בו](https://mitmachim.top/topic/92298)
+## מודם Titanium
 
-## רישוי ומקור הקוד
+הפרמטרים הציבוריים שנרשמו עד כה: 8,000 דגימות לשנייה, 40 Baud, FSK בתדרי 900/1700Hz, Reed–Solomon עם 20 סמלי תיקון, interleave step של 40, chirp סנכרון באורך 0.8 שניות ו־magic byte ASCII B (0x42). אלה אינם מפרט מסגרות מלא. אין לטעון לתאימות לפני בדיקה מול קוד המקור המקורי או קובצי WAV מורשים.
 
-המאגר נוצר מאפס. לא הועתק אליו קוד ממאגר GitLab של הדיבורית או מפרויקט Titanium. רישיון המאגר טרם נבחר; לפני שילוב קוד או פרסום בינארי יש לאמת את הרישיונות של כל רכיב צד שלישי.
+ראו docs/TITANIUM-COMPATIBILITY.md.
+
+## תיעוד
+
+- docs/ARCHITECTURE.md
+- docs/HFP-HF-IMPLEMENTATION.md
+- docs/TITANIUM-COMPATIBILITY.md
+- docs/TEST-PLAN.md
+- docs/DEVELOPMENT-MILESTONES.md
+- CONTRIBUTING.md
+
+## רישוי וייחוס
+
+הגשר ורכיבי ההקלטה מבוססים על פרויקט דיבורית מאת **@YAHBDK**, תחת Apache License 2.0. נשמרו קובצי LICENSE ו־NOTICE המקוריים, ונוספו הערות לשינויים. אין להסיר את ייחוס היוצר המקורי. ראו third_party/YAHBDK/.
+
+הקוד החדש שנכתב עבור IS-IVR אינו מחליף את הרישיון או תנאי הייחוס של רכיבי צד שלישי.
