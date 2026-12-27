@@ -505,12 +505,13 @@ static class HfpBridge
         var info = await best.GetPhoneCallInfoAsync().ToTask();
         string number = info == null ? "" : info.PhoneNumber;
         string dir = info == null ? "" : info.CallDirection.ToString();
-        string key = callId + best.Status + best.AudioDevice + number + best.IsMuted;
+        string routing = Routing();
+        string key = callId + best.Status + best.AudioDevice + number + best.IsMuted + routing;
         if (key != lastCallKey)
         {
             lastCallKey = key;
             Emit("call", "id", callId, "status", best.Status.ToString(), "number", number, "direction", dir,
-                 "audio", best.AudioDevice.ToString(), "muted", best.IsMuted.ToString(), "routing", Routing());
+                 "audio", best.AudioDevice.ToString(), "muted", best.IsMuted.ToString(), "routing", routing);
         }
 
         soundOnPc = best.Status == PhoneCallStatus.Talking && best.AudioDevice == PhoneCallAudioDevice.LocalDevice;
