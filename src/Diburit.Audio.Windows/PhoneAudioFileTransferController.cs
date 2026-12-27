@@ -1,6 +1,5 @@
 using System.Threading.Channels;
 using Diburit.Core.Transfer;
-using NAudio.Wave;
 
 namespace Diburit.Audio.Windows;
 
@@ -14,7 +13,7 @@ public sealed class PhoneAudioFileTransferController : IAsyncDisposable
     private readonly PhoneAudioPcmTransport _transport;
     private readonly ReliableFileTransferSession _transferSession;
     private readonly Channel<ReceivedFileReceipt> _receivedFiles;
-    private readonly int _receivedFileCapacity;
+    private readonly CancellationTokenSource _lifetimeCancellation = new();
     private CancellationTokenSource? _receiveCancellation;
     private Task? _receiveTask;
     private bool _started;
@@ -32,7 +31,6 @@ public sealed class PhoneAudioFileTransferController : IAsyncDisposable
         if (receivedFileCapacity is < 1 or > 256)
             throw new ArgumentOutOfRangeException(nameof(receivedFileCapacity));
 
-        _receivedFileCapacity = receivedFileCapacity;
         _transport = new PhoneAudioPcmTransport(pcmBridge, receivedFrameCapacity: receivedFrameCapacity);
         _transferSession = new ReliableFileTransferSession(
             SendProtocolFrameAsync,
@@ -84,7 +82,7 @@ public sealed class PhoneAudioFileTransferController : IAsyncDisposable
     }
 
     /// <summary>Sends a file and waits for per-frame acknowledgements and final SHA-256 completion.</summary>
-    public Task<TransferSendResult> SendFileAsync(
+    public async Task<TransferSendResult> SendFileAsync(
         ReadOnlyMemory<byte> content,
         string fileName,
         int chunkSizeBytes = FileTransferPacketizer.DefaultChunkSizeBytes,
@@ -97,14 +95,18 @@ public sealed class PhoneAudioFileTransferController : IAsyncDisposable
         if (!IsRunning)
             throw new InvalidOperationException("Start the file-transfer controller before sending a file.");
 
-        return _transferSession.SendFileAsync(
+        using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            _lifetimeCancellation.Token);
+
+        return await _transferSession.SendFileAsync(
             content,
             fileName,
             chunkSizeBytes,
             acknowledgementTimeout,
             completionTimeout,
             maximumRetransmissions,
-            cancellationToken);
+            linkedCancellation.Token).ConfigureAwait(false);
     }
 
     public async Task StopAsync()
@@ -113,6 +115,7 @@ public sealed class PhoneAudioFileTransferController : IAsyncDisposable
             return;
 
         _stopped = true;
+        _lifetimeCancellation.Cancel();
         _receiveCancellation?.Cancel();
         if (_receiveTask is not null)
         {
@@ -126,11 +129,14 @@ public sealed class PhoneAudioFileTransferController : IAsyncDisposable
             }
         }
 
-        await _transport.DisposeAsync().ConfigureAwait(false);
+        // Cancel outstanding sender waits before stopping the PCM channel so an
+        // in-flight transfer cannot remain blocked on an ACK that will never arrive.
         await _transferSession.DisposeAsync().ConfigureAwait(false);
-        _receiveFilesComplete();
+        await _transport.DisposeAsync().ConfigureAwait(false);
+        _receivedFiles.Writer.TryComplete(LastReceiveError);
         _receiveCancellation?.Dispose();
         _receiveCancellation = null;
+        _lifetimeCancellation.Dispose();
         _started = false;
     }
 
@@ -174,8 +180,6 @@ public sealed class PhoneAudioFileTransferController : IAsyncDisposable
 
     private ValueTask SendProtocolFrameAsync(TransferFrame frame, CancellationToken cancellationToken) =>
         new(_transport.SendFrameAsync(frame, cancellationToken));
-
-    private void _receiveFilesComplete() => _receivedFiles.Writer.TryComplete(LastReceiveError);
 
     private void ThrowIfDisposed()
     {
