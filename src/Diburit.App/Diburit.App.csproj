@@ -14,6 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="../WindowsPhoneBridge/Package/HfpBridge.exe" Link="Package/HfpBridge.exe" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../WindowsPhoneBridge/Package/Voice.exe" Link="Voice.exe" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../WindowsPhoneBridge/Package/AppxManifest.xml" Link="Package/AppxManifest.xml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../WindowsPhoneBridge/Package/logo.png" Link="Package/logo.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../WindowsPhoneBridge/Install-Bridge.ps1" Link="Install-Bridge.ps1" CopyToOutputDirectory="PreserveNewest" />
