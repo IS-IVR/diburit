@@ -1,4 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Windows;
 using Microsoft.Win32;
 using Diburit.App.Services;
@@ -10,20 +13,28 @@ public partial class MainWindow : Window
     private readonly HfpBridgeClient _bridge = new();
     private readonly CallRecorderClient _recorder = new();
     private readonly ObservableCollection<PhoneDeviceItem> _devices = new();
+    private readonly ObservableCollection<string> _contacts = new();
+    private readonly ObservableCollection<string> _history = new();
+    private bool _isMuted;
 
     public MainWindow()
     {
         InitializeComponent();
         DevicesComboBox.ItemsSource = _devices;
+        ContactsList.ItemsSource = _contacts;
+        HistoryList.ItemsSource = _history;
         RecordingButton.IsEnabled = false;
+
         _bridge.MessageReceived += OnBridgeMessage;
         _bridge.Diagnostic += OnBridgeDiagnostic;
         _recorder.StatusChanged += OnRecorderStatus;
+
         Closed += async (_, _) =>
         {
             await _recorder.DisposeAsync();
             await _bridge.DisposeAsync();
         };
+
         AddLog("התוכנה הופעלה. להתקנה ראשונית יש ללחוץ על 'התקנת רכיב Bluetooth'.");
     }
 
@@ -110,20 +121,104 @@ public partial class MainWindow : Window
             return;
         }
 
-        try { await _bridge.SendAsync("dial", number); }
-        catch (Exception ex) { AddLog(ex.Message); }
+        await SendBridgeCommandAsync("dial", number);
     }
 
-    private async void Answer_Click(object sender, RoutedEventArgs e)
+    private async void DialMore_Click(object sender, RoutedEventArgs e)
     {
-        try { await _bridge.SendAsync("answer"); }
-        catch (Exception ex) { AddLog(ex.Message); }
+        var number = NumberTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(number))
+        {
+            MessageBox.Show("יש להזין מספר טלפון לשיחה הנוספת.", "חיוג", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await SendBridgeCommandAsync("dialmore", number);
     }
 
-    private async void End_Click(object sender, RoutedEventArgs e)
+    private async void Answer_Click(object sender, RoutedEventArgs e) =>
+        await SendBridgeCommandAsync("answer");
+
+    private async void End_Click(object sender, RoutedEventArgs e) =>
+        await SendBridgeCommandAsync("end");
+
+    private async void SecondCall_Click(object sender, RoutedEventArgs e) =>
+        await SendBridgeCommandAsync("second");
+
+    private async void RejectSecond_Click(object sender, RoutedEventArgs e) =>
+        await SendBridgeCommandAsync("rejectsecond");
+
+    private async void ToggleMute_Click(object sender, RoutedEventArgs e)
     {
-        try { await _bridge.SendAsync("end"); }
-        catch (Exception ex) { AddLog(ex.Message); }
+        var command = _isMuted ? "unmute" : "mute";
+        if (await SendBridgeCommandAsync(command))
+        {
+            _isMuted = !_isMuted;
+            MuteButton.Content = _isMuted ? "בטל השתקה" : "השתק מיקרופון";
+        }
+    }
+
+    private async void SendDtmf_Click(object sender, RoutedEventArgs e)
+    {
+        var key = DtmfTextBox.Text.Trim();
+        if (key.Length != 1 || !("0123456789*#".Contains(key, StringComparison.Ordinal)))
+        {
+            MessageBox.Show("יש להזין ספרה אחת, * או #.", "שליחת שלוחה", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (await SendBridgeCommandAsync("dtmf", key))
+            DtmfTextBox.Clear();
+    }
+
+    private async void RouteToPhone_Click(object sender, RoutedEventArgs e) =>
+        await SendBridgeCommandAsync("tophone");
+
+    private async void RouteToPc_Click(object sender, RoutedEventArgs e) =>
+        await SendBridgeCommandAsync("topc");
+
+    private async void Sound_Click(object sender, RoutedEventArgs e) =>
+        await SendBridgeCommandAsync("sound");
+
+    private async void LoadContacts_Click(object sender, RoutedEventArgs e)
+    {
+        var mac = GetSelectedPhoneMac();
+        if (mac is null)
+            return;
+
+        _contacts.Clear();
+        AddLog("קורא אנשי קשר מהטלפון...");
+        await SendBridgeCommandAsync("phonebook", mac);
+    }
+
+    private async void LoadCalls_Click(object sender, RoutedEventArgs e)
+    {
+        var mac = GetSelectedPhoneMac();
+        if (mac is null)
+            return;
+
+        _history.Clear();
+        AddLog("קורא שיחות אחרונות מהטלפון...");
+        await SendBridgeCommandAsync("calls", mac);
+    }
+
+    private string? GetSelectedPhoneMac()
+    {
+        if (DevicesComboBox.SelectedItem is not PhoneDeviceItem device)
+        {
+            MessageBox.Show("בחר טלפון מחובר או מצומד מהרשימה.", "דיבורית", MessageBoxButton.OK, MessageBoxImage.Information);
+            return null;
+        }
+
+        var match = Regex.Match(device.Id, "([0-9A-Fa-f]{12})_C[0-9A-Fa-f]+");
+        if (!match.Success)
+        {
+            AddLog("לא ניתן לחלץ כתובת Bluetooth ממזהה הטלפון.");
+            return null;
+        }
+
+        var raw = match.Groups[1].Value.ToUpperInvariant();
+        return string.Join(":", Enumerable.Range(0, 6).Select(index => raw.Substring(index * 2, 2)));
     }
 
     private async void ToggleRecording_Click(object sender, RoutedEventArgs e)
@@ -181,6 +276,20 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task<bool> SendBridgeCommandAsync(string command, string? argument = null)
+    {
+        try
+        {
+            await _bridge.SendAsync(command, argument);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AddLog("לא ניתן לבצע " + command + ": " + ex.Message);
+            return false;
+        }
+    }
+
     private void OnBridgeMessage(HfpBridgeMessage message)
     {
         Dispatcher.BeginInvoke(new Action(() => HandleBridgeMessage(message)));
@@ -192,22 +301,28 @@ public partial class MainWindow : Window
         switch (message.EventName)
         {
             case "hello":
+            {
                 PhoneStatusText.Text = "רכיב הדיבורית פועל.";
                 PhoneStatusText.Foreground = System.Windows.Media.Brushes.DarkGreen;
                 AddLog("רכיב HFP הופעל. Windows: " + Get(data, "os"));
                 break;
+            }
 
             case "device":
+            {
                 var id = Get(data, "id");
                 var name = Get(data, "name");
                 if (!string.IsNullOrWhiteSpace(id))
                     _devices.Add(new PhoneDeviceItem(id, string.IsNullOrWhiteSpace(name) ? id : name));
                 break;
+            }
 
             case "list_done":
+            {
                 PhoneStatusText.Text = "נמצאו " + Get(data, "count") + " התקני טלפון.";
                 AddLog(PhoneStatusText.Text);
                 break;
+            }
 
             case "step":
                 AddLog(Get(data, "name") + ": " + Get(data, "value"));
@@ -218,11 +333,13 @@ public partial class MainWindow : Window
                 break;
 
             case "connected":
+            {
                 PhoneStatusText.Text = "הטלפון מחובר" +
                     (string.IsNullOrWhiteSpace(Get(data, "network")) ? "" : " לרשת " + Get(data, "network"));
                 PhoneStatusText.Foreground = System.Windows.Media.Brushes.DarkGreen;
                 AddLog(PhoneStatusText.Text);
                 break;
+            }
 
             case "connect_failed":
                 PhoneStatusText.Text = "החיבור לטלפון נכשל: " + Get(data, "reason");
@@ -231,6 +348,7 @@ public partial class MainWindow : Window
                 break;
 
             case "call":
+            {
                 var status = Get(data, "status");
                 var number = Get(data, "number");
                 var direction = Get(data, "direction");
@@ -240,6 +358,7 @@ public partial class MainWindow : Window
                 RecordingButton.IsEnabled = status == "Talking" || _recorder.IsRecording;
                 AddLog(CallStatusText.Text);
                 break;
+            }
 
             case "result":
                 AddLog("תוצאת " + Get(data, "cmd") + ": " + Get(data, "status"));
@@ -261,6 +380,28 @@ public partial class MainWindow : Window
                 AddLog("Windows אישר ניתוב שמע, אך השמע עדיין אינו מגיע למחשב.");
                 break;
 
+            case "phonebook":
+            {
+                var bytes = DecodeBase64(Get(data, "data"));
+                foreach (var entry in ParseVCardRecords(bytes, isCallHistory: false))
+                    _contacts.Add(entry);
+                AddLog("נטענו " + _contacts.Count + " אנשי קשר.");
+                break;
+            }
+
+            case "calls":
+            {
+                var bytes = DecodeBase64(Get(data, "data"));
+                foreach (var entry in ParseVCardRecords(bytes, isCallHistory: true))
+                    _history.Add(entry);
+                AddLog("נטענו " + _history.Count + " רשומות שיחה.");
+                break;
+            }
+
+            case "waiting":
+                AddLog("שיחה נוספת: " + Get(data, "state") + " " + Get(data, "number"));
+                break;
+
             case "disconnected":
                 PhoneStatusText.Text = "החיבור לטלפון נותק.";
                 CallStatusText.Text = "אין שיחה פעילה.";
@@ -280,6 +421,133 @@ public partial class MainWindow : Window
                 break;
         }
     }
+
+    private static byte[] DecodeBase64(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return Array.Empty<byte>();
+
+        try { return Convert.FromBase64String(value); }
+        catch (FormatException) { return Array.Empty<byte>(); }
+    }
+
+    private static IReadOnlyList<string> ParseVCardRecords(byte[] raw, bool isCallHistory)
+    {
+        if (raw.Length == 0)
+            return new[] { "לא נמצאו רשומות." };
+
+        var text = Encoding.UTF8.GetString(raw).Replace("\r\n", "\n").Replace('\r', '\n');
+        var lines = new List<string>();
+
+        foreach (var line in text.Split('\n'))
+        {
+            if (line.Length == 0)
+                continue;
+
+            if (line[0] is ' ' or '\t' && lines.Count > 0)
+                lines[^1] += line[1..];
+            else
+                lines.Add(line);
+        }
+
+        var results = new List<string>();
+        string? name = null;
+        string? familyName = null;
+        string? kind = null;
+        string? callTime = null;
+        var numbers = new List<string>();
+
+        foreach (var line in lines)
+        {
+            var separator = line.IndexOf(':');
+            if (separator < 0)
+                continue;
+
+            var header = line[..separator];
+            var value = UnescapeVCard(line[(separator + 1)..].Trim());
+            var parameters = header.Split(';', StringSplitOptions.RemoveEmptyEntries);
+            var field = parameters[0].Split('.').Last().ToUpperInvariant();
+
+            if (field == "BEGIN")
+            {
+                name = null;
+                familyName = null;
+                kind = null;
+                callTime = null;
+                numbers.Clear();
+                continue;
+            }
+
+            if (field == "FN")
+            {
+                name = value;
+            }
+            else if (field == "N")
+            {
+                var pieces = value.Split(';');
+                var reordered = new[] {
+                    pieces.Length > 1 ? pieces[1] : "",
+                    pieces.Length > 2 ? pieces[2] : "",
+                    pieces.Length > 0 ? pieces[0] : ""
+                };
+                familyName = string.Join(" ", reordered.Where(part => !string.IsNullOrWhiteSpace(part)));
+            }
+            else if (field == "TEL")
+            {
+                var number = Regex.Replace(value, @"[^\d+*#]", "");
+                if (!string.IsNullOrWhiteSpace(number))
+                    numbers.Add(number);
+            }
+            else if (field == "X-IRMC-CALL-DATETIME")
+            {
+                callTime = value;
+                kind = parameters.FirstOrDefault(parameter =>
+                    parameter.Contains("MISSED", StringComparison.OrdinalIgnoreCase) ||
+                    parameter.Contains("RECEIVED", StringComparison.OrdinalIgnoreCase) ||
+                    parameter.Contains("DIALED", StringComparison.OrdinalIgnoreCase));
+            }
+            else if (field == "END")
+            {
+                var displayName = !string.IsNullOrWhiteSpace(name) ? name : familyName;
+                if (string.IsNullOrWhiteSpace(displayName))
+                    displayName = numbers.FirstOrDefault() ?? "איש קשר ללא שם";
+
+                var numberText = numbers.Count == 0 ? "" : string.Join(", ", numbers.Distinct());
+                if (isCallHistory)
+                {
+                    var kindText = TranslateCallKind(kind);
+                    var dateText = string.IsNullOrWhiteSpace(callTime) ? "" : callTime;
+                    results.Add(string.Join(" | ", new[] { kindText, dateText, displayName, numberText }
+                        .Where(part => !string.IsNullOrWhiteSpace(part))));
+                }
+                else
+                {
+                    results.Add(string.IsNullOrWhiteSpace(numberText)
+                        ? displayName
+                        : displayName + " | " + numberText);
+                }
+            }
+        }
+
+        return results.Count == 0 ? new[] { "לא נמצאו רשומות בפורמט מוכר." } : results;
+    }
+
+    private static string TranslateCallKind(string? kind)
+    {
+        if (kind is null)
+            return "שיחה";
+        if (kind.Contains("MISSED", StringComparison.OrdinalIgnoreCase))
+            return "שיחה שלא נענתה";
+        if (kind.Contains("RECEIVED", StringComparison.OrdinalIgnoreCase))
+            return "שיחה נכנסת";
+        if (kind.Contains("DIALED", StringComparison.OrdinalIgnoreCase))
+            return "שיחה יוצאת";
+        return "שיחה";
+    }
+
+    private static string UnescapeVCard(string value) =>
+        value.Replace("\\\\n", " ").Replace("\\\\N", " ")
+             .Replace("\\\\,", ",").Replace("\\\\;", ";").Replace("\\\\\\\\", "\\\\");
 
     private void OnBridgeDiagnostic(string message)
     {
@@ -303,14 +571,14 @@ public partial class MainWindow : Window
             LogsList.ScrollIntoView(LogsList.Items[LogsList.Items.Count - 1]);
     }
 
-    private static string Get(System.Text.Json.JsonElement data, string name)
+    private static string Get(JsonElement data, string name)
     {
         if (!data.TryGetProperty(name, out var value))
             return "";
         return value.ValueKind switch
         {
-            System.Text.Json.JsonValueKind.String => value.GetString() ?? "",
-            System.Text.Json.JsonValueKind.Null => "",
+            JsonValueKind.String => value.GetString() ?? "",
+            JsonValueKind.Null => "",
             _ => value.ToString()
         };
     }
