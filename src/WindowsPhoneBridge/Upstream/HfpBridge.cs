@@ -510,7 +510,7 @@ static class HfpBridge
         {
             lastCallKey = key;
             Emit("call", "id", callId, "status", best.Status.ToString(), "number", number, "direction", dir,
-                 "audio", best.AudioDevice.ToString(), "muted", best.IsMuted.ToString());
+                 "audio", best.AudioDevice.ToString(), "muted", best.IsMuted.ToString(), "routing", Routing());
         }
 
         soundOnPc = best.Status == PhoneCallStatus.Talking && best.AudioDevice == PhoneCallAudioDevice.LocalDevice;
