@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Diburit.App</RootNamespace>
+    <AssemblyName>Diburit</AssemblyName>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Diburit.Core/Diburit.Core.csproj" />
+    <ProjectReference Include="../Diburit.Audio.Windows/Diburit.Audio.Windows.csproj" />
+    <ProjectReference Include="../Diburit.Bluetooth.Windows/Diburit.Bluetooth.Windows.csproj" />
+  </ItemGroup>
+</Project>
