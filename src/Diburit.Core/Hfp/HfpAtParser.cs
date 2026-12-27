@@ -12,11 +12,9 @@ public static class HfpAtParser
     {
         ArgumentNullException.ThrowIfNull(line);
 
-        var value = line.Trim('\\r', '\\n', ' ', '\\t');
+        var value = line.Trim('\r', '\n', ' ', '\t');
         if (value.Length == 0)
-        {
             return new HfpAtMessage(HfpAtMessageKind.Unknown, value);
-        }
 
         if (value.Equals("OK", StringComparison.OrdinalIgnoreCase))
             return new HfpAtMessage(HfpAtMessageKind.Ok, value);
