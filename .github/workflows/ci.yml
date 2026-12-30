@@ -31,3 +31,21 @@ jobs:
 
       - name: Test
         run: dotnet test Diburit.sln --configuration Release --no-build
+
+  channel:
+    # The modem through G.711 and AMR-NB, the codecs of a phone call.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install the AMR-NB codec
+        run: sudo apt-get update && sudo apt-get install -y libopencore-amrnb0
+
+      - name: Channel check
+        run: dotnet run --project tools/Diburit.ChannelTool --configuration Release -- check

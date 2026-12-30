@@ -18,6 +18,7 @@ public sealed class PhoneAudio4FskStreamDecoder
     private readonly int _maximumBufferedSamples;
     private int _nextSearchOffset;
     private int? _candidateStart;
+    private bool _candidateRefined;
 
     public PhoneAudio4FskStreamDecoder()
     {
@@ -70,6 +71,17 @@ public sealed class PhoneAudio4FskStreamDecoder
 
             var candidateStart = _candidateStart!.Value;
             var buffered = CollectionsMarshal.AsSpan(_samples);
+            if (!_candidateRefined)
+            {
+                // Refinement looks one symbol ahead, so wait until those samples arrived.
+                if (buffered.Length < candidateStart + PreambleSamples + FourTonePhoneAudioModemProfile.SamplesPerSymbol)
+                    break;
+
+                candidateStart = PhoneAudio4FskDemodulator.RefineStart(buffered, candidateStart);
+                _candidateStart = candidateStart;
+                _candidateRefined = true;
+            }
+
             var headerStatus = PhoneAudio4FskDemodulator.TryReadFrameSampleCountAt(
                 buffered,
                 candidateStart,
@@ -144,6 +156,7 @@ public sealed class PhoneAudio4FskStreamDecoder
                 FourTonePhoneAudioModemProfile.MinimumPreambleMatches)
             {
                 _candidateStart = candidate;
+                _candidateRefined = false;
                 return true;
             }
         }

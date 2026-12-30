@@ -4,7 +4,7 @@ namespace Diburit.Core.Transfer;
 
 /// <summary>
 /// Saves a fully verified received file through a temporary sibling file.
-/// Existing destinations are never overwritten unless explicitly requested.
+/// Existing files are never overwritten unless explicitly requested; a numbered name is used instead.
 /// </summary>
 public static class ReceivedFileStore
 {
@@ -68,13 +68,46 @@ public static class ReceivedFileStore
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, destinationPath, overwrite);
-            return destinationPath;
+            if (overwrite)
+            {
+                File.Move(temporaryPath, destinationPath, overwrite: true);
+                return destinationPath;
+            }
+
+            return MoveWithoutOverwriting(temporaryPath, fullDirectory, safeName);
         }
         finally
         {
             if (File.Exists(temporaryPath))
                 File.Delete(temporaryPath);
         }
+    }
+
+    /// <summary>Saves as "name.ext", or "name (2).ext", "name (3).ext"... when the name is taken.</summary>
+    private static string MoveWithoutOverwriting(string source, string directory, string fileName)
+    {
+        var extension = Path.GetExtension(fileName);
+        var stem = fileName[..^extension.Length];
+        if (stem.Length == 0)
+            (stem, extension) = (fileName, string.Empty);
+
+        for (var number = 1; number <= 10_000; number++)
+        {
+            var candidate = Path.Combine(directory, number == 1 ? fileName : $"{stem} ({number}){extension}");
+            if (Path.Exists(candidate))
+                continue;
+
+            try
+            {
+                File.Move(source, candidate, overwrite: false);
+                return candidate;
+            }
+            catch (IOException) when (Path.Exists(candidate) && File.Exists(source))
+            {
+                // Another writer took this name between the check and the move.
+            }
+        }
+
+        throw new IOException("No free name is left for the received file.");
     }
 }

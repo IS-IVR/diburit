@@ -26,7 +26,7 @@ public sealed class ReceivedFileStoreTests
     }
 
     [Fact]
-    public async Task SaveAsync_DoesNotOverwriteExistingFileByDefault()
+    public async Task SaveAsync_UsesNumberedNameInsteadOfOverwriting()
     {
         var directory = CreateTemporaryDirectory();
         var existingContent = new byte[] { 1, 2, 3 };
@@ -36,11 +36,14 @@ public sealed class ReceivedFileStoreTests
 
         try
         {
-            await Assert.ThrowsAsync<IOException>(() =>
-                ReceivedFileStore.SaveAsync(
-                    CreateReceivedFile("existing.bin", incomingContent),
-                    directory));
+            var second = await ReceivedFileStore.SaveAsync(
+                CreateReceivedFile("existing.bin", incomingContent), directory);
+            var third = await ReceivedFileStore.SaveAsync(
+                CreateReceivedFile("existing.bin", incomingContent), directory);
 
+            Assert.Equal(Path.Combine(directory, "existing (2).bin"), second);
+            Assert.Equal(Path.Combine(directory, "existing (3).bin"), third);
+            Assert.Equal(incomingContent, await File.ReadAllBytesAsync(second));
             Assert.Equal(existingContent, await File.ReadAllBytesAsync(path));
             Assert.Empty(Directory.GetFiles(directory, "*.partial"));
         }

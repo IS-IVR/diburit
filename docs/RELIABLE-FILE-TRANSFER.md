@@ -18,7 +18,8 @@ The transfer path is now connected in code through these layers:
 - Default maximum received file size: 64 MiB.
 - Audio capture and playback queues are bounded.
 - Incoming file names are reduced to safe base names; path traversal and unsupported characters are rejected.
-- Existing destination files are not overwritten.
+- Existing destination files are not overwritten; a taken name is saved as `name (2).ext`.
+- A corrupt or unexpected frame is skipped without ending reception.
 - A received file is saved only after its full SHA-256 digest is verified.
 - Stop/cancel propagates to an in-flight sender so it does not wait indefinitely for a missing ACK.
 

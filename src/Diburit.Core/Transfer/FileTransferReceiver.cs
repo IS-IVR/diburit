@@ -54,11 +54,9 @@ public sealed class FileTransferReceiver
                     checked((int)manifest.TotalPackets),
                     _assembly.CompletedFile);
             }
-
-            if (_assembly.CompletedFile is null)
-                throw new InvalidDataException("A different transfer is already active. Finish or reset it first.");
         }
 
+        // A new valid manifest supersedes an unfinished transfer (the sender gave up on it).
         // Keep a completed assembly until a new manifest arrives so a retransmitted
         // final data packet can still receive its ACK and completion response.
         _assembly = new ReceiveAssembly(manifest);
@@ -102,7 +100,17 @@ public sealed class FileTransferReceiver
         assembly.ReceivedCount++;
 
         if (assembly.ReceivedCount == assembly.Packets.Length)
-            CompleteAssembly(assembly);
+        {
+            try
+            {
+                CompleteAssembly(assembly);
+            }
+            catch (InvalidDataException)
+            {
+                _assembly = null; // so that a resend of the file can start cleanly
+                throw;
+            }
+        }
 
         return CreateDataResult(
             assembly,

@@ -24,3 +24,9 @@ TestResults/
 *.pcm
 *.raw
 captures/
+
+# Python
+__pycache__/
+
+# Files rebuilt by the channel tool
+received/

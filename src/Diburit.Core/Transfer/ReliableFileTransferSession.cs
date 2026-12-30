@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Diburit.Core.Transfer;
 
@@ -140,9 +141,25 @@ public sealed class ReliableFileTransferSession : IAsyncDisposable
                     }
                 }
 
-                var completion = await completionSource.Task
-                    .WaitAsync(completeTimeout, cancellationToken)
-                    .ConfigureAwait(false);
+                TransferFrame completion;
+                for (var attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        completion = await completionSource.Task
+                            .WaitAsync(completeTimeout, cancellationToken)
+                            .ConfigureAwait(false);
+                        break;
+                    }
+                    catch (TimeoutException) when (attempt < maximumRetransmissions)
+                    {
+                        // The completion was probably lost. A duplicate of the last packet
+                        // makes the receiver repeat its ACK and completion.
+                        retransmissions++;
+                        await SendFrameSerializedAsync(prepared.Frames[^1], cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
                 if (!tracker.AcceptCompletion(completion, prepared.Manifest.Sha256))
                     throw new InvalidDataException("The remote completion message does not match the sent file.");
 
@@ -237,6 +254,40 @@ public sealed class ReliableFileTransferSession : IAsyncDisposable
         finally
         {
             _receiveGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Runs the receive pipeline until the frame source ends. A corrupt, foreign or out-of-order
+    /// frame (or a failed save) is reported and skipped; it never ends the loop.
+    /// </summary>
+    public async Task ReceiveAsync(
+        IAsyncEnumerable<TransferFrame> frames,
+        Func<ReceivedFileReceipt, CancellationToken, ValueTask> onFileReceived,
+        Action<Exception>? onFrameRejected = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(frames);
+        ArgumentNullException.ThrowIfNull(onFileReceived);
+
+        await foreach (var frame in frames.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            ReceivedFileReceipt? receipt;
+            try
+            {
+                receipt = await ProcessIncomingFrameAsync(frame, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (
+                exception is InvalidDataException or InvalidOperationException or JsonException
+                    or IOException or UnauthorizedAccessException
+                && exception is not ObjectDisposedException)
+            {
+                onFrameRejected?.Invoke(exception);
+                continue;
+            }
+
+            if (receipt is not null)
+                await onFileReceived(receipt, cancellationToken).ConfigureAwait(false);
         }
     }
 

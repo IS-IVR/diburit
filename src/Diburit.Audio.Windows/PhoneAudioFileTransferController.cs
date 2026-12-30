@@ -20,6 +20,7 @@ public sealed class PhoneAudioFileTransferController : IAsyncDisposable
     private bool _stopped;
     private bool _disposed;
     private Exception? _lastReceiveError;
+    private long _rejectedProtocolFrames;
 
     public PhoneAudioFileTransferController(
         WasapiPcmBridge pcmBridge,
@@ -50,6 +51,8 @@ public sealed class PhoneAudioFileTransferController : IAsyncDisposable
     public bool IsRunning => _started && !_stopped && !_disposed;
 
     public long RejectedAudioFrames => _transport.RejectedFrameCount;
+
+    public long RejectedProtocolFrames => Interlocked.Read(ref _rejectedProtocolFrames);
 
     public int BufferedAudioSamples => _transport.BufferedSampleCount;
 
@@ -154,15 +157,16 @@ public sealed class PhoneAudioFileTransferController : IAsyncDisposable
     {
         try
         {
-            await foreach (var frame in _transport.ReceivedFrames.ReadAllAsync(cancellationToken).ConfigureAwait(false))
-            {
-                var receipt = await _transferSession
-                    .ProcessIncomingFrameAsync(frame, cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (receipt is not null)
-                    await _receivedFiles.Writer.WriteAsync(receipt, cancellationToken).ConfigureAwait(false);
-            }
+            await _transferSession.ReceiveAsync(
+                _transport.ReceivedFrames.ReadAllAsync(cancellationToken),
+                (receipt, token) => _receivedFiles.Writer.WriteAsync(receipt, token),
+                exception =>
+                {
+                    // Recorded and skipped: one bad frame must not close the receiver.
+                    Volatile.Write(ref _lastReceiveError, exception);
+                    Interlocked.Increment(ref _rejectedProtocolFrames);
+                },
+                cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

@@ -147,26 +147,56 @@ public static class PhoneAudio4FskDemodulator
         if (bestStart < 0 || bestMatches < FourTonePhoneAudioModemProfile.MinimumPreambleMatches)
             return false;
 
-        var refinedStart = bestStart;
-        var refinedMatches = bestMatches;
-        var refineFrom = Math.Max(0, bestStart - FourTonePhoneAudioModemProfile.SearchStrideSamples);
-        var refineTo = Math.Min(latestStart, bestStart + FourTonePhoneAudioModemProfile.SearchStrideSamples);
+        burstStart = RefineStart(pcm, bestStart);
+        return true;
+    }
 
-        for (var start = refineFrom; start <= refineTo; start++)
+    /// <summary>
+    /// The first offset that passes the preamble threshold is usually early, so the body is read
+    /// through misplaced windows. Picks the offset within the next symbol whose preamble tones are
+    /// best separated (highest share of energy in the expected tone).
+    /// </summary>
+    internal static int RefineStart(ReadOnlySpan<short> pcm, int candidate)
+    {
+        const int n = FourTonePhoneAudioModemProfile.SamplesPerSymbol;
+        const int symbols = FourTonePhoneAudioModemProfile.PreambleSymbolCount;
+        var best = candidate;
+        var bestScore = double.MinValue;
+        var last = Math.Min(candidate + n, pcm.Length - symbols * n);
+
+        for (var start = candidate; start <= last; start += 2)
         {
-            var matches = ScorePreamble(pcm, start);
-            if (matches > refinedMatches)
+            double score = 0;
+            for (var symbol = 0; symbol < symbols; symbol++)
             {
-                refinedMatches = matches;
-                refinedStart = start;
+                double expected = 0, total = 1;
+                for (var tone = 0; tone < ToneCos.Length; tone++)
+                {
+                    double inPhase = 0, quadrature = 0;
+                    for (var index = 0; index < n; index++)
+                    {
+                        var sample = pcm[start + symbol * n + index];
+                        inPhase += sample * ToneCos[tone][index];
+                        quadrature += sample * ToneSin[tone][index];
+                    }
+
+                    var energy = inPhase * inPhase + quadrature * quadrature;
+                    total += energy;
+                    if (tone == (symbol & 3))
+                        expected = energy;
+                }
+
+                score += expected / total;
+            }
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = start;
             }
         }
 
-        if (refinedMatches < FourTonePhoneAudioModemProfile.MinimumPreambleMatches)
-            return false;
-
-        burstStart = refinedStart;
-        return true;
+        return best;
     }
 
     internal static int ScorePreambleAt(ReadOnlySpan<short> pcm, int start) => ScorePreamble(pcm, start);
